@@ -1,0 +1,26 @@
+# Build outputs, PBF tile cache, and working intermediates
+cache/
+work/
+output/
+
+# External binaries (mkgmap is GPL; users install via tools/setup_mkgmap.py)
+vendor/
+
+# Local reference PDFs (linked in docs instead of committing PDFs)
+docs/refs/
+
+# Python bytecode & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp

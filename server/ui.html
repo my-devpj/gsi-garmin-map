@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GSI Vector → Garmin .img マップビルダー</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #151b24;
+    --panel-2: #1c2432;
+    --border: #2b3547;
+    --text: #e6edf6;
+    --muted: #8e9cb2;
+    --accent: #38bdf8;
+    --accent-2: #0284c7;
+    --ok: #22c55e;
+    --ok-bg: #14532d;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .title-wrap h1 { margin: 0; font-size: 17px; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
+  .meta-line { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  .pill.ok { border-color: #166534; color: #86efac; background: #0f291a; }
+  .pill.err { border-color: #7f1d1d; color: #fca5a5; background: #2b1214; }
+  .pill.accent { border-color: #075985; color: #7dd3fc; background: #0c2436; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .mode-toggle input { accent-color: var(--accent); cursor: pointer; }
+
+  button, .btn {
+    padding: 7px 13px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 13px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color .15s, background .15s;
+  }
+  button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
+  button.primary, .btn.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled), .btn.primary:hover { background: #0369a1; }
+  button.ok, .btn.ok { background: #15803d; border-color: #15803d; color: #fff; font-weight: 600; }
+  button.danger { background: #3b1619; border-color: #7f1d1d; color: #fca5a5; }
+  button.danger:hover:not(:disabled) { background: #7f1d1d; color: #fff; }
+  button.sm, .btn.sm { padding: 4px 10px; font-size: 12px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .progress-bar-wrap {
+    display: none;
+    padding: 10px 20px;
+    background: #102030;
+    border-bottom: 1px solid #1e3a5f;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .progress-bar-wrap.show { display: flex; }
+  .progress-bar-wrap.done { background: #0f291a; border-color: #166534; }
+  .progress-bar-wrap.fail { background: #2b1214; border-color: #7f1d1d; }
+  .p-track { flex: 1; min-width: 180px; height: 8px; border-radius: 999px; background: #1f2937; overflow: hidden; }
+  .p-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width .35s ease; }
+
+  .nav-bar {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: #111620;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .tab { background: transparent; border-color: transparent; color: var(--muted); font-weight: 600; }
+  .tab.active { background: var(--panel-2); border-color: var(--accent); color: var(--text); }
+  .search-wrap { flex: 1; min-width: 240px; max-width: 440px; margin-left: auto; display: flex; gap: 6px; }
+  input[type=search], input[type=text] {
+    width: 100%;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13px;
+  }
+  input[type=search]:focus, input[type=text]:focus { outline: none; border-color: var(--accent); }
+
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .container { max-width: 1280px; width: 100%; margin: 0 auto; padding: 16px 20px; overflow-y: auto; flex: 1; }
+
+  /* Interactive Map Workspace */
+  .map-workspace { display: flex; flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .map-stage { flex: 1; position: relative; background: #101622; overflow: hidden; min-height: 360px; }
+  #mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #mapCanvas.dragging { cursor: grabbing; }
+  .map-controls {
+    position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 5;
+    max-width: calc(100% - 24px);
+  }
+  .map-zoom {
+    position: absolute; bottom: 16px; left: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 5;
+  }
+  .map-zoom button { width: 34px; height: 34px; justify-content: center; padding: 0; font-size: 16px; font-weight: 700; background: rgba(21,27,36,.92); }
+  .map-legend {
+    position: absolute; bottom: 16px; right: 12px; z-index: 5;
+    background: rgba(15,20,29,.90); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 11px; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+  .map-tooltip {
+    position: absolute; pointer-events: none; z-index: 10; display: none;
+    background: rgba(13,17,23,.95); border: 1px solid var(--accent); border-radius: 7px;
+    padding: 6px 10px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+  }
+  .inspector {
+    width: 360px; border-left: 1px solid var(--border); background: var(--panel);
+    padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  }
+  .sel-list { display: flex; flex-direction: column; gap: 4px; max-height: 210px; overflow-y: auto; margin: 8px 0; }
+  .sel-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .sel-item-name { cursor: pointer; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel-item-name:hover { color: var(--accent); }
+  .sel-remove {
+    background: transparent; border: none; color: var(--muted); cursor: pointer;
+    padding: 0 5px; font-size: 14px; line-height: 1;
+  }
+  .sel-remove:hover { color: #f87171; }
+  .hint-box { font-size: 11px; color: var(--muted); line-height: 1.55; background: rgba(56,189,248,0.07); border: 1px solid rgba(56,189,248,0.22); border-radius: 7px; padding: 7px 9px; }
+  @media (max-width: 860px) {
+    .map-workspace { flex-direction: column; height: auto; }
+    .map-stage { height: 55vh; }
+    .inspector { width: 100%; border-left: none; border-top: 1px solid var(--border); }
+  }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .card-sub { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+  .region-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+  .region-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; }
+  .region-card:hover { border-color: var(--accent); background: var(--panel-2); }
+  .block-title { margin: 18px 0 8px; font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .04em; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; background: #121721; }
+  tr:last-child td { border-bottom: none; }
+  .st-ok { color: var(--ok); font-weight: 600; }
+  .st-run { color: var(--warn); font-weight: 600; }
+  .err-text { color: #f87171; font-size: 12px; margin-top: 4px; word-break: break-word; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: #0b0f15; padding: 2px 5px; border-radius: 4px; color: #cbd5e1; }
+  details.guide { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 8px 14px; font-size: 12px; color: var(--muted); }
+  details.guide summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  footer {
+    padding: 6px 20px; border-top: 1px solid var(--border); background: var(--panel);
+    font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-wrap">
+    <h1>
+      <span>🗺️ GSI Vector → Garmin .img マップビルダー</span>
+      <span class="pill accent">Fenix 8 AMOLED</span>
+    </h1>
+    <div class="meta-line" id="metaLine">読み込み中...</div>
+  </div>
+  <div class="header-actions">
+    <label class="mode-toggle" id="previewToggleWrap" style="display:none;" title="ON にすると _p01〜_pff の連番プレビュー名と専用 FID で出力します">
+      <input type="checkbox" id="previewToggle" onchange="onTogglePreview()" />
+      <span>Preview版 (_p01..)</span>
+    </label>
+    <button class="sm" onclick="openOutputDir()">📂 出力フォルダを開く</button>
+    <button class="primary sm" id="headerBundleBtn" onclick="switchTab('bundle')">📦 複数図郭まとめ (0)</button>
+  </div>
+</header>
+
+<div class="progress-bar-wrap" id="progressBar">
+  <div style="font-size:13px;font-weight:600;" id="progTitle">-</div>
+  <div class="p-track"><div class="p-fill" id="progFill"></div></div>
+  <div style="font-size:12px;color:var(--muted);" id="progMsg">-</div>
+  <div id="progAction"></div>
+</div>
+
+<nav class="nav-bar">
+  <button class="tab active" id="tab-map" onclick="switchTab('map')">🗺️ 地図から選択</button>
+  <button class="tab" id="tab-regions" onclick="switchTab('regions')">🗾 全国 130 区分</button>
+  <button class="tab" id="tab-list" onclick="switchTab('list')">📋 図郭リスト</button>
+  <button class="tab" id="tab-bundle" onclick="switchTab('bundle')">📦 複数図郭まとめ (<span id="tabSelCnt">0</span>)</button>
+  <button class="tab" id="tab-files" onclick="switchTab('files')">📁 出力 .img (<span id="tabFileCnt">0</span>)</button>
+  <div class="search-wrap">
+    <input type="search" id="searchBox" placeholder="図郭検索（例: 上高地, 穂高岳, 高山 7-2, 富士山, kamikouchi）..." oninput="onSearchInput()" onkeydown="if(event.key==='Enter') jumpSearch()" />
+  </div>
+</nav>
+
+<main id="mainRoot">
+  <!-- MAP VIEW -->
+  <section id="view-map" class="map-workspace">
+    <div class="map-stage">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-controls">
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(36.20,138.20,5.6)">全国</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(43.20,142.80,7.2)">北海道</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(39.30,140.70,7.6)">東北</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(36.70,137.00,8.6)">北陸</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(35.80,139.65,8.8)">関東</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(35.65,137.75,8.4)">中部</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(34.70,135.50,8.8)">関西</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(34.85,132.90,8.4)">中国</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(33.75,133.55,8.8)">四国</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(32.80,130.80,8.0)">九州</button>
+        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(26.35,127.80,9.2)">沖縄</button>
+        <label class="mode-toggle" style="background:rgba(12,36,54,.92);border-color:#0284c7;" title="ON にすると Shift を押さなくても地図クリックで複数図郭の追加・解除ができます">
+          <input type="checkbox" id="multiSelectToggle" onchange="appState.multiSelectMode=this.checked" />
+          <span>クリックで複数選択</span>
+        </label>
+      </div>
+      <div class="map-zoom">
+        <button onclick="zoomMap(1)" title="拡大">+</button>
+        <button onclick="zoomMap(-1)" title="縮小">−</button>
+      </div>
+      <div class="map-legend">
+        <span><i class="dot" style="background:rgba(34,197,94,.45);border:1px solid #22c55e;"></i>生成済</span>
+        <span><i class="dot" style="background:rgba(56,189,248,.40);border:1px solid #38bdf8;"></i>選択中</span>
+        <span><i class="dot" style="background:rgba(245,158,11,.45);border:1px solid #f59e0b;"></i>生成中</span>
+        <span>クリック: 詳細 / Shift+クリック(または複数選択ON): 追加・解除</span>
+      </div>
+      <div class="map-tooltip" id="mapTooltip"></div>
+    </div>
+
+    <aside class="inspector">
+      <div id="inspectorBody">
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px;">図郭をクリックして選択</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.6;">
+          地図上の 1:25,000 図郭の枠をクリックすると、単体 <code>.img</code> 生成や複数選択が行えます。<br><br>
+          ・ドラッグで移動、ホイールでズーム<br>
+          ・<strong>Shift + クリック</strong>（または上の「クリックで複数選択」ON）で複数図郭を連続選択<br>
+          ・右上の検索窓から図郭名・読み・<code>高山 7-2</code> で絞り込み
+        </div>
+      </div>
+
+      <div id="selectedPanel" class="card-sub"></div>
+
+      <details class="guide">
+        <summary>Fenix 8 への転送・設定ガイド</summary>
+        <div style="margin-top:8px;line-height:1.65;">
+          1. 図郭を選んで「.img 生成」を実行（1図郭 約1〜1.5分 / 約1.8MB）<br>
+          2. 出力先 <code id="guideOutDir">output/img/</code> の <code>.img</code> を USB (MTP) で Watch の <code>/Garmin/</code> へコピー<br>
+          3. Watch の <strong>地図レイヤー &gt; その他の地図</strong> で有効化し、<strong>地図テーマ &gt; なし</strong> にすると地理院標準地図の配色・立体交差・記号がそのまま表示されます。
+        </div>
+      </details>
+    </aside>
+  </section>
+
+  <!-- OTHER VIEWS -->
+  <section id="view-other" class="container" style="display:none;"></section>
+</main>
+
+<footer>
+  <span id="footerAttr">出典：国土地理院（地理院地図Vectorを加工）</span>
+  <span id="footerOut">output/img/</span>
+</footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// Global App State
+// ---------------------------------------------------------------------------
+const IS_DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
+
+let appState = {
+  tab: 'map',
+  region: '',
+  q: '',
+  filter: '',
+  page: 1,
+  pageSize: 100,
+  previewMode: IS_DEV_MODE && localStorage.getItem('gsi_preview_mode') === '1',
+  multiSelectMode: false,
+  bundleNameDirty: false,
+  customBundleName: '',
+  dismissedFinishedTs: Number(sessionStorage.getItem('gsi_dismissed_ts') || '0'),
+  overview: null,
+  gridSheets: [],       // [id, name, kana, region, go, ban, lat_min, lon_min, lat_max, lon_max, filename, flags]
+  activeSheetId: null,
+  hoverSheetIdx: -1,
+};
+
+if (IS_DEV_MODE) {
+  document.getElementById('previewToggleWrap').style.display = 'inline-flex';
+}
+document.getElementById('previewToggle').checked = appState.previewMode;
+function onTogglePreview() {
+  appState.previewMode = document.getElementById('previewToggle').checked;
+  localStorage.setItem('gsi_preview_mode', appState.previewMode ? '1' : '0');
+  renderSelectedPanel();
+  if (appState.activeSheetId) renderInspector(appState.activeSheetId);
+}
+
+function fmtBytes(b) {
+  if (!b) return '-';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB';
+  return (b / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function fmtTime(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------------------------------------------------------------------------
+// API Polling & Overview
+// ---------------------------------------------------------------------------
+let pollHandle = null;
+let lastFinishedTs = 0;
+
+function dismissProgressBanner(ts) {
+  appState.dismissedFinishedTs = Math.max(appState.dismissedFinishedTs, Number(ts || 0));
+  sessionStorage.setItem('gsi_dismissed_ts', String(appState.dismissedFinishedTs));
+  document.getElementById('progressBar').className = 'progress-bar-wrap';
+}
+
+async function refreshOverview() {
+  const ov = await (await fetch('/api/overview')).json();
+  appState.overview = ov;
+
+  const env = ov.env || {};
+  const javaPill = env.java_ok ? `<span class="pill ok">Java OK</span>` : `<span class="pill err">Java 未検出</span>`;
+  const mkgPill = env.mkgmap_ok ? `<span class="pill ok">mkgmap OK</span>` : `<span class="pill err">mkgmap 未検出</span>`;
+  document.getElementById('metaLine').innerHTML =
+    `<span>全国 ${ov.total_regions} 区分 / ${ov.total_zukaku.toLocaleString()} 図郭</span>` +
+    `<span class="pill">4層立体交差・CP${ov.code_page}</span>` +
+    `<span class="pill">FID=${ov.family_id}</span>` +
+    `<span class="pill">キャッシュ ${ov.cached_pbf_count} タイル</span>` +
+    javaPill + mkgPill;
+
+  document.getElementById('tabSelCnt').textContent = ov.selected_count;
+  document.getElementById('tabFileCnt').textContent = ov.output_file_count;
+  document.getElementById('headerBundleBtn').textContent = `📦 複数図郭まとめ (${ov.selected_count})`;
+  document.getElementById('guideOutDir').textContent = ov.output_dir;
+  document.getElementById('footerOut').textContent = `出力先: ${ov.output_dir}`;
+  if (ov.copyright) document.getElementById('footerAttr').textContent = ov.copyright;
+
+  // Progress banner
+  const pbar = document.getElementById('progressBar');
+  const pTitle = document.getElementById('progTitle');
+  const pFill = document.getElementById('progFill');
+  const pMsg = document.getElementById('progMsg');
+  const pAct = document.getElementById('progAction');
+
+  if (ov.active_job) {
+    const j = ov.active_job;
+    pbar.className = 'progress-bar-wrap show';
+    pTitle.textContent = `⚙️ ${j.title}` + (ov.queue.length ? `（待機 +${ov.queue.length}件）` : '');
+    pFill.style.width = `${Math.max(3, j.percent || 0)}%`;
+    pMsg.textContent = `${j.message} (${j.elapsed_sec}秒)`;
+    pAct.innerHTML = '';
+  } else if (ov.last_completed && ov.last_completed.finished_at > appState.dismissedFinishedTs) {
+    const lc = ov.last_completed;
+    const justFinished = lc.finished_at > lastFinishedTs;
+    lastFinishedTs = Math.max(lastFinishedTs, lc.finished_at);
+    if (lc.ok) {
+      pbar.className = 'progress-bar-wrap show done';
+      pTitle.textContent = `✅ 生成完了: ${lc.filename}`;
+      pFill.style.width = '100%';
+      pMsg.textContent = `${fmtBytes(lc.size_bytes)} / ${lc.elapsed_sec}秒 / FID=${lc.family_id}`;
+      pAct.innerHTML = `<div style="display:flex;gap:6px;align-items:center;">
+        <a class="btn ok sm" href="${lc.url}" onclick="setTimeout(() => dismissProgressBanner(${lc.finished_at}), 600)">⬇ ダウンロード</a>
+        <button class="sm" onclick="dismissProgressBanner(${lc.finished_at})" title="通知を閉じる">✕ 閉じる</button>
+      </div>`;
+    } else {
+      pbar.className = 'progress-bar-wrap show fail';
+      pTitle.textContent = `❌ エラー: ${lc.title}`;
+      pFill.style.width = '100%';
+      pMsg.textContent = lc.error || 'Unknown error';
+      pAct.innerHTML = `<button class="sm" onclick="dismissProgressBanner(${lc.finished_at})">✕ 閉じる</button>`;
+    }
+    if (justFinished) {
+      await loadMapGrid();
+      if (appState.tab !== 'map') await renderActiveTab();
+      if (appState.activeSheetId) await renderInspector(appState.activeSheetId);
+    }
+  } else {
+    pbar.className = 'progress-bar-wrap';
+  }
+
+  if (ov.building_any && !pollHandle) {
+    pollHandle = setInterval(async () => {
+      await refreshOverview();
+      if (appState.tab === 'map') drawMap();
+    }, 1500);
+  } else if (!ov.building_any && pollHandle) {
+    clearInterval(pollHandle);
+    pollHandle = null;
+    await loadMapGrid();
+    if (appState.tab !== 'map') await renderActiveTab();
+  }
+  return ov;
+}
+
+async function loadMapGrid() {
+  const data = await (await fetch('/api/map_grid')).json();
+  appState.gridSheets = data.sheets || [];
+  renderSelectedPanel();
+  drawMap();
+}
+
+function renderSelectedPanel() {
+  const el = document.getElementById('selectedPanel');
+  if (!el) return;
+  const sel = appState.gridSheets.filter(s => (s[11] & 2) !== 0);
+  if (!sel.length) {
+    appState.bundleNameDirty = false;
+    appState.customBundleName = '';
+    el.innerHTML = `
+      <div style="font-weight:700;font-size:13px;margin-bottom:6px;">📦 複数図郭まとめ（選択中: 0 件）</div>
+      <div class="hint-box">
+        複数の隣接図郭を選んで <strong>1本の .img ファイルに結合</strong>（または図郭ごとに個別一括生成）できます。<br>
+        地図上で <strong>Shift+クリック</strong> か、上の「クリックで複数選択」を ON にして選んでください。
+      </div>`;
+    return;
+  }
+  const firstStem = sel[0][10].replace(/(_p[0-9a-f]{2})?\.img$/i, '');
+  const defaultStem = `gsi_bundle_${firstStem}` + (sel.length > 1 ? `_plus${sel.length - 1}` : '');
+  const curName = appState.bundleNameDirty ? appState.customBundleName : defaultStem;
+
+  const listHtml = sel.map(s => {
+    const clat = (s[6] + s[8]) / 2;
+    const clon = (s[7] + s[9]) / 2;
+    return `<div class="sel-item">
+      <span class="sel-item-name" onclick="focusOnMap('${esc(s[0])}', ${clat}, ${clon})" title="クリックで地図中央へ移動">
+        <strong>${esc(s[1])}</strong> <span style="color:var(--muted);font-size:11px;">(${esc(s[3])} ${s[4]}-${s[5]})</span>
+      </span>
+      <button class="sel-remove" onclick="toggleSelect('${esc(s[0])}', false)" title="選択から外す">×</button>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <div style="font-weight:700;font-size:13px;">📦 選択中の図郭（${sel.length} 件）</div>
+      <button class="danger sm" style="padding:2px 8px;font-size:11px;" onclick="clearSelection()">全解除</button>
+    </div>
+    <div class="sel-list">${listHtml}</div>
+    <div class="hint-box" style="margin-bottom:8px;">
+      <strong>1本に結合生成</strong>：選んだ ${sel.length} 図郭を 1 ファイル（1地図）にまとめて転送しやすくします。<br>
+      <strong>個別に一括生成</strong>：図郭ごとに別々の <code>.img</code> ファイルを順番に生成します。
+    </div>
+    <input type="text" id="sideBundleName" value="${esc(curName)}" oninput="appState.bundleNameDirty=true;appState.customBundleName=this.value" placeholder="結合ファイル名（英数字）" style="margin-bottom:8px;" />
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <button class="primary sm" onclick="buildBundleFromSide()">📦 ${sel.length} 図郭を 1本の .img に結合生成 ${appState.previewMode ? '(Preview)' : ''}</button>
+      <button class="sm" onclick="buildSelectedIndividually()">⚡ ${sel.length} 図郭を個別に一括生成</button>
+    </div>
+  `;
+}
+
+// ---------------------------------------------------------------------------
+// Tabs & Navigation
+// ---------------------------------------------------------------------------
+async function switchTab(tab) {
+  appState.tab = tab;
+  for (const t of ['map', 'regions', 'list', 'bundle', 'files']) {
+    document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+  }
+  document.getElementById('view-map').style.display = tab === 'map' ? 'flex' : 'none';
+  document.getElementById('view-other').style.display = tab === 'map' ? 'none' : 'block';
+  if (tab === 'map') {
+    resizeCanvas();
+    drawMap();
+  } else {
+    await renderActiveTab();
+  }
+}
+
+async function renderActiveTab() {
+  if (appState.tab === 'regions') await renderRegions();
+  else if (appState.tab === 'list') await renderList();
+  else if (appState.tab === 'bundle') await renderBundle();
+  else if (appState.tab === 'files') await renderFiles();
+}
+
+function onSearchInput() {
+  const q = document.getElementById('searchBox').value.trim();
+  appState.q = q;
+  appState.page = 1;
+  if (q && appState.tab !== 'list') {
+    appState.region = '';
+    appState.filter = '';
+    switchTab('list');
+  } else if (appState.tab === 'list') {
+    renderList();
+  }
+}
+
+function jumpSearch() {
+  const q = document.getElementById('searchBox').value.trim().toLowerCase();
+  if (!q) return;
+  const hit = appState.gridSheets.find(s =>
+    s[1].toLowerCase() === q || s[2].toLowerCase() === q || s[0].toLowerCase() === q
+  );
+  if (hit && appState.tab === 'map') {
+    const clat = (hit[6] + hit[8]) / 2;
+    const clon = (hit[7] + hit[9]) / 2;
+    jumpPreset(clat, clon, 11.5);
+    appState.activeSheetId = hit[0];
+    renderInspector(hit[0]);
+    drawMap();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Regions / List / Bundle / Files Views
+// ---------------------------------------------------------------------------
+async function renderRegions() {
+  const ov = await refreshOverview();
+  let html = '';
+  for (const blk of ov.block_order) {
+    const regs = ov.regions.filter(r => r.block === blk);
+    if (!regs.length) continue;
+    html += `<div class="block-title">${esc(blk)}</div><div class="region-grid">`;
+    for (const r of regs) {
+      html += `<div class="region-card" onclick="openRegion('${esc(r.code)}')">
+        <div style="font-weight:700;font-size:14px;">${esc(r.name)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:5px;">
+          ${r.count} 図郭 ・ 生成済 <strong style="color:var(--ok)">${r.built_count}</strong> ・ 選択 <strong style="color:var(--accent)">${r.selected_count}</strong>
+        </div>
+      </div>`;
+    }
+    html += '</div>';
+  }
+  document.getElementById('view-other').innerHTML = html;
+}
+
+async function openRegion(code) {
+  appState.region = code;
+  appState.q = '';
+  appState.filter = '';
+  appState.page = 1;
+  document.getElementById('searchBox').value = '';
+  await switchTab('list');
+}
+
+function goListPage(p) {
+  appState.page = Math.max(1, p);
+  renderList();
+  const container = document.getElementById('view-other');
+  if (container) container.scrollTop = 0;
+}
+
+async function renderList() {
+  await refreshOverview();
+  const params = new URLSearchParams();
+  if (appState.region) params.set('region', appState.region);
+  if (appState.q) params.set('q', appState.q);
+  if (appState.filter) params.set('filter', appState.filter);
+  const pageSize = appState.pageSize;
+  const offset = (appState.page - 1) * pageSize;
+  params.set('limit', String(pageSize));
+  params.set('offset', String(offset));
+  const data = await (await fetch('/api/zukaku?' + params.toString())).json();
+
+  const total = data.total_matched || 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (appState.page > totalPages) {
+    appState.page = totalPages;
+    return renderList();
+  }
+  const startIdx = total ? offset + 1 : 0;
+  const endIdx = Math.min(total, offset + (data.items ? data.items.length : 0));
+
+  const title = data.region
+    ? `${data.region.name} 区分（${total.toLocaleString()} 図郭）`
+    : (appState.filter === 'built' ? `生成済み図郭（${total.toLocaleString()} 件）` : `検索結果（${total.toLocaleString()} 件）`);
+
+  const pagerHtml = totalPages > 1 ? `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;">
+      <div style="font-size:12px;color:var(--muted);">
+        ${startIdx.toLocaleString()}〜${endIdx.toLocaleString()} 件を表示（全 ${total.toLocaleString()} 件 / ${appState.page} / ${totalPages} ページ）
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="sm" ${appState.page <= 1 ? 'disabled' : ''} onclick="goListPage(1)">« 最初</button>
+        <button class="sm" ${appState.page <= 1 ? 'disabled' : ''} onclick="goListPage(${appState.page - 1})">‹ 前へ</button>
+        <span style="font-size:12px;color:var(--muted);padding:0 4px;">${appState.page} / ${totalPages}</span>
+        <button class="sm" ${appState.page >= totalPages ? 'disabled' : ''} onclick="goListPage(${appState.page + 1})">次へ ›</button>
+        <button class="sm" ${appState.page >= totalPages ? 'disabled' : ''} onclick="goListPage(${totalPages})">最後 »</button>
+      </div>
+    </div>` : '';
+
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <div style="font-weight:700;font-size:15px;">${esc(title)}</div>
+    <div style="display:flex;gap:6px;">
+      <button class="sm" onclick="appState.region='';appState.filter='built';appState.page=1;renderList()">生成済のみ</button>
+      <button class="sm" onclick="appState.region='';appState.filter='';appState.q='';appState.page=1;document.getElementById('searchBox').value='';renderList()">全表示</button>
+      ${data.region ? `<button class="sm" onclick="selectAllRegion(${JSON.stringify(data.items.map(i=>i.id))})">このページを全選択</button>` : ''}
+    </div>
+  </div>${pagerHtml}`;
+
+  if (!data.items.length) {
+    html += `<div class="card" style="color:var(--muted);">該当する図郭がありません。</div>`;
+    document.getElementById('view-other').innerHTML = html;
+    return;
+  }
+
+  html += `<table><thead><tr>
+    <th style="width:46px;">結合</th><th>図郭名</th><th>公式索引 / ファイル名</th><th>状態 / サイズ</th><th>操作</th>
+  </tr></thead><tbody>`;
+  for (const z of data.items) {
+    let st = `<span style="color:var(--muted)">未生成</span>`;
+    if (z.building) st = `<span class="st-run">生成中...</span>`;
+    else if (z.queued) st = `<span class="st-run">待機中</span>`;
+    else if (z.built) st = `<span class="st-ok">生成済</span> (${fmtBytes(z.size_bytes)})` + (z.built_preview_tag ? ` <span class="pill accent">${esc(z.built_preview_tag)}</span>` : '');
+    const err = z.error ? `<div class="err-text">${esc(z.error)}</div>` : '';
+    const dl = z.built ? `<a class="btn ok sm" href="/api/download/${encodeURIComponent(z.built_filename)}">⬇ DL</a>` : '';
+    html += `<tr>
+      <td><input type="checkbox" ${z.selected ? 'checked' : ''} onchange="toggleSelect('${esc(z.id)}', this.checked)" /></td>
+      <td><strong>${esc(z.name)}</strong><div style="font-size:11px;color:var(--muted);">${esc(z.kana)}</div></td>
+      <td>${esc(z.region)} ${z.go}-${z.ban}<div style="margin-top:2px;"><code>${esc(z.built_filename)}</code></div></td>
+      <td>${st}${err}</td>
+      <td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="primary sm" ${(z.building || z.queued) ? 'disabled' : ''} onclick="buildOne('${esc(z.id)}')">${z.built ? '再生成' : '.img 生成'}</button>
+          ${dl}
+          <button class="sm" onclick="focusOnMap('${esc(z.id)}', ${z.center_lat}, ${z.center_lon})">地図で表示</button>
+        </div>
+      </td>
+    </tr>`;
+  }
+  html += `</tbody></table>${pagerHtml}`;
+  document.getElementById('view-other').innerHTML = html;
+}
+
+async function renderBundle() {
+  const ov = await refreshOverview();
+  const data = await (await fetch('/api/zukaku?filter=selected')).json();
+  const items = data.items || [];
+  const defaultStem = items.length
+    ? `gsi_bundle_${items[0].img_stem}` + (items.length > 1 ? `_plus${items.length - 1}` : '')
+    : 'gsi_bundle';
+
+  let html = `<div class="card" style="margin-bottom:14px;">
+    <div style="font-weight:700;font-size:15px;margin-bottom:8px;">📦 複数図郭まとめ（1本に結合 ／ 個別一括生成）</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">
+      隣接する複数図郭（例：上高地・穂高岳周辺 4図郭、富士山周辺など）を<strong>1本の <code>.img</code> ファイルに結合</strong>して Fenix 8 で 1つの地図として管理するか、<strong>図郭ごとに個別の <code>.img</code> を順番に一括生成</strong>できます。<br>
+      地図上で <strong>Shift + クリック</strong>（「クリックで複数選択」ON でも可）、またはリストのチェックボックスで図郭を選んでください。
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="text" id="bundleNameInput" style="max-width:340px;" value="${esc(defaultStem)}" placeholder="結合ファイル名 (英数字・拡張子不要)" />
+      <button class="primary" ${items.length === 0 ? 'disabled' : ''} onclick="buildBundle()">
+        📦 選択 ${items.length} 図郭を 1本の .img に結合生成 ${appState.previewMode ? '(Preview)' : ''}
+      </button>
+      <button ${items.length === 0 ? 'disabled' : ''} onclick="buildSelectedIndividually()">
+        ⚡ 個別に一括生成 (${items.length} 件)
+      </button>
+      <button class="danger sm" ${items.length === 0 ? 'disabled' : ''} onclick="clearSelection()">選択をすべて解除</button>
+    </div>
+    ${ov.bundle_error ? `<div class="err-text" style="margin-top:8px;">${esc(ov.bundle_error)}</div>` : ''}
+  </div>`;
+
+  if (!items.length) {
+    html += `<div class="card" style="color:var(--muted);">現在選択中の図郭はありません。「🗺️ 地図から選択」で図郭を Shift+クリックするか、「📋 図郭リスト」でチェックを入れてください。</div>`;
+  } else {
+    html += `<table><thead><tr><th>図郭名</th><th>公式索引</th><th>緯度・経度範囲</th><th>操作</th></tr></thead><tbody>`;
+    for (const z of items) {
+      html += `<tr>
+        <td><strong>${esc(z.name)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(z.kana)}</span></td>
+        <td>${esc(z.region)} ${z.go}-${z.ban}</td>
+        <td style="font-size:12px;color:var(--muted);">${z.lat_min.toFixed(3)}..${z.lat_max.toFixed(3)} / ${z.lon_min.toFixed(3)}..${z.lon_max.toFixed(3)}</td>
+        <td>
+          <button class="sm" onclick="focusOnMap('${esc(z.id)}', ${z.center_lat}, ${z.center_lon})">地図</button>
+          <button class="danger sm" onclick="toggleSelect('${esc(z.id)}', false)">除外</button>
+        </td>
+      </tr>`;
+    }
+    html += `</tbody></table>`;
+  }
+  document.getElementById('view-other').innerHTML = html;
+}
+
+async function renderFiles() {
+  await refreshOverview();
+  const data = await (await fetch('/api/files')).json();
+  const files = data.files || [];
+
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+    <div>
+      <div style="font-weight:700;font-size:15px;">📁 出力フォルダ内の .img ファイル（${files.length} 件）</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px;"><code>${esc(data.output_dir)}</code></div>
+    </div>
+    <button class="sm" onclick="openOutputDir()">📂 フォルダを開く</button>
+  </div>`;
+
+  if (!files.length) {
+    html += `<div class="card" style="color:var(--muted);">まだ .img ファイルが生成されていません。</div>`;
+    document.getElementById('view-other').innerHTML = html;
+    return;
+  }
+
+  html += `<table><thead><tr><th>ファイル名</th><th>種別 / 図郭</th><th>サイズ</th><th>更新日時</th><th>操作</th></tr></thead><tbody>`;
+  for (const f of files) {
+    const kind = f.is_bundle
+      ? `<span class="pill accent">結合 .img</span>`
+      : `<strong>${esc(f.zukaku_name)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(f.region)}</span>` +
+        (f.preview_tag ? ` <span class="pill accent">${esc(f.preview_tag)}</span>` : ` <span class="pill ok">通常版</span>`);
+    html += `<tr>
+      <td><code>${esc(f.filename)}</code></td>
+      <td>${kind}</td>
+      <td>${fmtBytes(f.size_bytes)}</td>
+      <td style="font-size:12px;color:var(--muted);">${fmtTime(f.updated_at)}</td>
+      <td>
+        <div style="display:flex;gap:6px;">
+          <a class="btn ok sm" href="${f.url}">⬇ ダウンロード</a>
+          <button class="danger sm" onclick="deleteFile('${esc(f.filename)}')">削除</button>
+        </div>
+      </td>
+    </tr>`;
+  }
+  html += `</tbody></table>${pagerHtml}`;
+  document.getElementById('view-other').innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+async function toggleSelect(id, checked) {
+  await fetch('/api/select/' + encodeURIComponent(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ selected: checked }),
+  });
+  await refreshOverview();
+  await loadMapGrid();
+  if (appState.activeSheetId === id) await renderInspector(id);
+  if (appState.tab === 'bundle') await renderBundle();
+}
+
+async function selectAllRegion(ids) {
+  await fetch('/api/select_batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, selected: true }),
+  });
+  await refreshOverview();
+  await loadMapGrid();
+  await renderList();
+}
+
+async function clearSelection() {
+  await fetch('/api/select_batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clear: true }),
+  });
+  await refreshOverview();
+  await loadMapGrid();
+  if (appState.tab === 'bundle') await renderBundle();
+  if (appState.activeSheetId) await renderInspector(appState.activeSheetId);
+}
+
+async function buildOne(id) {
+  await fetch('/api/build/' + encodeURIComponent(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ preview: appState.previewMode }),
+  });
+  await refreshOverview();
+  await loadMapGrid();
+  if (appState.activeSheetId === id) await renderInspector(id);
+  if (appState.tab === 'list') await renderList();
+}
+
+async function buildBundle() {
+  const inp = document.getElementById('bundleNameInput');
+  const name = inp ? inp.value.trim() : '';
+  await fetch('/api/build_bundle', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, preview: appState.previewMode }),
+  });
+  await refreshOverview();
+}
+
+async function buildBundleFromSide() {
+  const inp = document.getElementById('sideBundleName');
+  const name = inp ? inp.value.trim() : '';
+  await fetch('/api/build_bundle', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, preview: appState.previewMode }),
+  });
+  await refreshOverview();
+}
+
+async function buildSelectedIndividually() {
+  const sel = appState.gridSheets.filter(s => (s[11] & 2) !== 0);
+  if (!sel.length) return;
+  for (const s of sel) {
+    await fetch('/api/build/' + encodeURIComponent(s[0]), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preview: appState.previewMode }),
+    });
+  }
+  await refreshOverview();
+  await loadMapGrid();
+}
+
+async function deleteFile(fname) {
+  if (!confirm(`ファイル「${fname}」を削除しますか？`)) return;
+  await fetch('/api/delete_file/' + encodeURIComponent(fname), { method: 'POST' });
+  await refreshOverview();
+  await loadMapGrid();
+  await renderFiles();
+}
+
+async function openOutputDir() {
+  const res = await (await fetch('/api/open_output_dir', { method: 'POST' })).json();
+  if (!res.ok) alert('フォルダを開けませんでした: ' + (res.error || ''));
+}
+
+async function focusOnMap(id, lat, lon) {
+  appState.activeSheetId = id;
+  await switchTab('map');
+  jumpPreset(lat, lon, 11.5);
+  await renderInspector(id);
+}
+
+async function renderInspector(id) {
+  const data = await (await fetch('/api/zukaku?q=' + encodeURIComponent(id))).json();
+  const z = (data.items || []).find(item => item.id === id);
+  if (!z) return;
+
+  const isBusy = z.building || z.queued;
+  let stBadge = `<span class="pill">未生成</span>`;
+  if (z.building) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">⚙️ 生成中...</span>`;
+  else if (z.queued) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">⏳ キュー待機中</span>`;
+  else if (z.built) stBadge = `<span class="pill ok">✅ 生成済 (${fmtBytes(z.size_bytes)})</span>`;
+
+  const modeHint = appState.previewMode
+    ? `出力 (Preview): <code>${esc(z.img_stem)}_pXX.img</code>`
+    : `出力ファイル: <code>${esc(z.img_filename)}</code>`;
+
+  const filesHtml = (z.built_files && z.built_files.length)
+    ? `<div style="margin-top:10px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">生成済みファイル:</div>
+        ${z.built_files.map(fn => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;">
+          <code style="overflow:hidden;text-overflow:ellipsis;">${esc(fn)}</code>
+          <a class="btn ok sm" href="/api/download/${encodeURIComponent(fn)}">⬇ DL</a>
+        </div>`).join('')}
+      </div>`
+    : '';
+
+  document.getElementById('inspectorBody').innerHTML = `
+    <div class="card-sub">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <div style="font-size:18px;font-weight:700;">${esc(z.name)}</div>
+          <div style="font-size:12px;color:var(--muted);">${esc(z.kana)} ・ ${esc(z.region)} ${z.go}-${z.ban}</div>
+        </div>
+        ${stBadge}
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;">
+        ID: <code>${esc(z.id)}</code><br>
+        範囲: N${z.lat_min.toFixed(4)}°〜${z.lat_max.toFixed(4)}° / E${z.lon_min.toFixed(4)}°〜${z.lon_max.toFixed(4)}°<br>
+        ${modeHint}
+      </div>
+      ${z.error ? `<div class="err-text">${esc(z.error)}</div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+        <button class="primary" ${isBusy ? 'disabled' : ''} onclick="buildOne('${esc(z.id)}')">
+          ${isBusy ? '処理中...' : (z.built ? '🔄 この図郭を再生成' : '⚡ この図郭の .img を生成')}
+        </button>
+        <button onclick="toggleSelect('${esc(z.id)}', ${!z.selected})">
+          ${z.selected ? '✓ 複数選択リストから外す' : '＋ 複数選択リストに追加（結合・一括生成用）'}
+        </button>
+      </div>
+      ${filesHtml}
+    </div>
+  `;
+}
+
+// ---------------------------------------------------------------------------
+// Zero-CDN Interactive Slippy Canvas Map (GSI Standard Basemap + 4,434 Grid)
+// ---------------------------------------------------------------------------
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+const tileCache = new Map();
+const MAX_TILE_CACHE = 260;
+
+let mapView = { lat: 36.21, lon: 137.69, zoom: 9.8 };
+let dragState = null;
+
+function lonToWorldX(lon, z) { return ((lon + 180) / 360) * 256 * Math.pow(2, z); }
+function latToWorldY(lat, z) {
+  const rad = lat * Math.PI / 180;
+  return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * 256 * Math.pow(2, z);
+}
+function worldToLatLon(wx, wy, z) {
+  const n = 256 * Math.pow(2, z);
+  const lon = (wx / n) * 360 - 180;
+  const latRad = Math.atan(Math.sinh(Math.PI * (1 - 2 * wy / n)));
+  return { lat: latRad * 180 / Math.PI, lon };
+}
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function getBasemapTile(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  if (tileCache.has(key)) return tileCache.get(key);
+  const entry = { img: new Image(), loaded: false, failed: false };
+  entry.img.crossOrigin = 'anonymous';
+  entry.img.onload = () => { entry.loaded = true; drawMap(); };
+  entry.img.onerror = () => { entry.failed = true; };
+  entry.img.src = `https://cyberjapandata.gsi.go.jp/xyz/std/${z}/${x}/${y}.png`;
+  if (tileCache.size > MAX_TILE_CACHE) {
+    const firstKey = tileCache.keys().next().value;
+    tileCache.delete(firstKey);
+  }
+  tileCache.set(key, entry);
+  return entry;
+}
+
+function drawMap() {
+  if (appState.tab !== 'map') return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const W = rect.width, H = rect.height;
+  if (W <= 0 || H <= 0) return;
+
+  ctx.fillStyle = '#0f1623';
+  ctx.fillRect(0, 0, W, H);
+
+  const z = mapView.zoom;
+  const cx = lonToWorldX(mapView.lon, z);
+  const cy = latToWorldY(mapView.lat, z);
+  const left = cx - W / 2;
+  const top = cy - H / 2;
+
+  // 1. GSI Standard Basemap tiles
+  const tz = Math.max(5, Math.min(14, Math.round(z)));
+  const scale = Math.pow(2, z - tz);
+  const tilePx = 256 * scale;
+  const nTiles = Math.pow(2, tz);
+  const x0 = Math.floor(left / tilePx);
+  const x1 = Math.floor((left + W) / tilePx);
+  const y0 = Math.floor(top / tilePx);
+  const y1 = Math.floor((top + H) / tilePx);
+
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  for (let tx = x0; tx <= x1; tx++) {
+    if (tx < 0 || tx >= nTiles) continue;
+    for (let ty = y0; ty <= y1; ty++) {
+      if (ty < 0 || ty >= nTiles) continue;
+      const t = getBasemapTile(tz, tx, ty);
+      const dx = tx * tilePx - left;
+      const dy = ty * tilePx - top;
+      if (t.loaded) {
+        ctx.drawImage(t.img, dx, dy, tilePx + 0.5, tilePx + 0.5);
+      } else {
+        ctx.strokeStyle = 'rgba(148,163,184,0.08)';
+        ctx.strokeRect(dx, dy, tilePx, tilePx);
+      }
+    }
+  }
+  ctx.restore();
+
+  // 2. Zukaku 1:25,000 Grid Overlay (only visible viewport sheets)
+  const sheets = appState.gridSheets;
+  const showLabels = z >= 9.6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    const sx0 = lonToWorldX(s[7], z) - left;
+    const sx1 = lonToWorldX(s[9], z) - left;
+    const sy0 = latToWorldY(s[8], z) - top;
+    const sy1 = latToWorldY(s[6], z) - top;
+    if (sx1 < 0 || sx0 > W || sy1 < 0 || sy0 > H) continue;
+    const rw = sx1 - sx0, rh = sy1 - sy0;
+    const flags = s[11];
+    const isBuilt = (flags & 1) !== 0;
+    const isSel = (flags & 2) !== 0;
+    const isBusy = (flags & 12) !== 0;
+    const isActive = s[0] === appState.activeSheetId;
+    const isHover = i === appState.hoverSheetIdx;
+
+    if (isBusy) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.fillRect(sx0, sy0, rw, rh);
+    } else if (isSel) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+      ctx.fillRect(sx0, sy0, rw, rh);
+    } else if (isBuilt) {
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.24)';
+      ctx.fillRect(sx0, sy0, rw, rh);
+    } else if (isHover) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.fillRect(sx0, sy0, rw, rh);
+    }
+
+    ctx.lineWidth = isActive ? 2.6 : (isHover ? 2.0 : (isSel || isBuilt ? 1.5 : 0.8));
+    ctx.strokeStyle = isActive ? '#f43f5e'
+      : isBusy ? '#f59e0b'
+      : isSel ? '#0284c7'
+      : isBuilt ? '#16a34a'
+      : 'rgba(15, 23, 42, 0.48)';
+    ctx.strokeRect(sx0, sy0, rw, rh);
+
+    if (showLabels && rw >= 36 && rh >= 22) {
+      const fsize = Math.max(10, Math.min(13, Math.floor(rw / 6.5)));
+      ctx.font = `700 ${fsize}px -apple-system, "Yu Gothic UI", sans-serif`;
+      const tx = sx0 + rw / 2, ty = sy0 + rh / 2;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeText(s[1], tx, ty);
+      ctx.fillStyle = isActive ? '#be123c' : (isSel ? '#0369a1' : (isBuilt ? '#15803d' : '#111827'));
+      ctx.fillText(s[1], tx, ty);
+    }
+  }
+}
+
+function hitTestSheet(px, py) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const z = mapView.zoom;
+  const cx = lonToWorldX(mapView.lon, z);
+  const cy = latToWorldY(mapView.lat, z);
+  const ll = worldToLatLon(cx - rect.width / 2 + px, cy - rect.height / 2 + py, z);
+  const sheets = appState.gridSheets;
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    if (ll.lat >= s[6] && ll.lat <= s[8] && ll.lon >= s[7] && ll.lon <= s[9]) return i;
+  }
+  return -1;
+}
+
+function jumpPreset(lat, lon, zoom) {
+  mapView = { lat, lon, zoom };
+  drawMap();
+}
+function zoomMap(delta) {
+  mapView.zoom = Math.max(5.0, Math.min(13.5, mapView.zoom + delta * 0.8));
+  drawMap();
+}
+
+canvas.addEventListener('mousedown', e => {
+  dragState = { x: e.clientX, y: e.clientY, moved: false, startLon: mapView.lon, startLat: mapView.lat };
+  canvas.classList.add('dragging');
+});
+
+window.addEventListener('mousemove', e => {
+  if (dragState) {
+    const dx = e.clientX - dragState.x;
+    const dy = e.clientY - dragState.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragState.moved = true;
+    const z = mapView.zoom;
+    const wx = lonToWorldX(dragState.startLon, z) - dx;
+    const wy = latToWorldY(dragState.startLat, z) - dy;
+    const ll = worldToLatLon(wx, wy, z);
+    mapView.lat = Math.max(20, Math.min(47, ll.lat));
+    mapView.lon = Math.max(122, Math.min(155, ll.lon));
+    drawMap();
+    return;
+  }
+  if (appState.tab !== 'map') return;
+  const rect = canvas.getBoundingClientRect();
+  if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+    document.getElementById('mapTooltip').style.display = 'none';
+    return;
+  }
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  const idx = hitTestSheet(px, py);
+  const tip = document.getElementById('mapTooltip');
+  if (idx !== appState.hoverSheetIdx) {
+    appState.hoverSheetIdx = idx;
+    drawMap();
+  }
+  if (idx >= 0) {
+    const s = appState.gridSheets[idx];
+    tip.style.display = 'block';
+    tip.style.left = Math.min(rect.width - 210, px + 14) + 'px';
+    tip.style.top = Math.max(8, py - 12) + 'px';
+    tip.innerHTML = `<strong>${esc(s[1])}</strong> <span style="color:var(--muted)">(${esc(s[3])} ${s[4]}-${s[5]})</span><div style="font-size:11px;color:var(--muted);margin-top:2px;"><code>${esc(s[10])}</code></div>`;
+  } else {
+    tip.style.display = 'none';
+  }
+});
+
+window.addEventListener('mouseup', async e => {
+  if (!dragState) return;
+  const wasMoved = dragState.moved;
+  dragState = null;
+  canvas.classList.remove('dragging');
+  if (wasMoved || appState.tab !== 'map') return;
+  const rect = canvas.getBoundingClientRect();
+  const idx = hitTestSheet(e.clientX - rect.left, e.clientY - rect.top);
+  if (idx < 0) return;
+  const s = appState.gridSheets[idx];
+  appState.activeSheetId = s[0];
+  if (e.shiftKey || appState.multiSelectMode) {
+    const isSel = (s[11] & 2) !== 0;
+    await toggleSelect(s[0], !isSel);
+  } else {
+    await renderInspector(s[0]);
+    drawMap();
+  }
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  const oldZ = mapView.zoom;
+  const newZ = Math.max(5.0, Math.min(13.5, oldZ + (e.deltaY < 0 ? 0.55 : -0.55)));
+  if (newZ === oldZ) return;
+  const cx = lonToWorldX(mapView.lon, oldZ);
+  const cy = latToWorldY(mapView.lat, oldZ);
+  const cursorLL = worldToLatLon(cx - rect.width / 2 + px, cy - rect.height / 2 + py, oldZ);
+  const ncx = lonToWorldX(cursorLL.lon, newZ) - (px - rect.width / 2);
+  const ncy = latToWorldY(cursorLL.lat, newZ) - (py - rect.height / 2);
+  const nextCenter = worldToLatLon(ncx, ncy, newZ);
+  mapView = { lat: nextCenter.lat, lon: nextCenter.lon, zoom: newZ };
+  drawMap();
+}, { passive: false });
+
+window.addEventListener('resize', () => { resizeCanvas(); drawMap(); });
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+(async function init() {
+  resizeCanvas();
+  await refreshOverview();
+  await loadMapGrid();
+})();
+</script>
+</body>
+</html>
