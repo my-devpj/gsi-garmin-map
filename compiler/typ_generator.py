@@ -270,13 +270,20 @@ def _make_line_32xh(pattern: str, h: int) -> tuple[list[str], bool]:
         return [solid, solid, ticks, ticks, ticks], False
 
     if pattern == "weir":
-        # Official GSI weir (せき / ftCode=5514, std3.json: width=2 solid + width=1 dash [4,2] square-cap):
-        # 9px XPM height (4.5px CSS at Bmp 0.5x / 9px physical on Fenix 8):
-        # 3px solid + 4px transparent gap + 2px dashed (11px dash + 5px gap = 5.5px:2.5px CSS)
+        # Official GSI weir (せき / ftCode=5514, std3.json: width=2 solid at offset=0 + width=1 dash [4,2] at offset=+6 RIGHT):
+        # Empirically verified on Fenix 8 real hardware (UseOrientation=Y): XPM row 0 draws on the RIGHT side of
+        # polyline direction and row H-1 draws on the LEFT side.
+        # Center the 3px solid line exactly on the polyline vertex centerline (rows 5..7 of 13px XPM, center=6.0)
+        # using 5px transparent bottom padding so sharp 90-deg weir corners join cleanly with ZERO outer gap!
         solid = "#" * 32
         gap = "." * 32
         dash = "###########.....###########....."
-        return [solid, solid, solid, gap, gap, gap, gap, dash, dash], False
+        return [
+            dash, dash,
+            gap, gap, gap,
+            solid, solid, solid,
+            gap, gap, gap, gap, gap,
+        ], False
 
     # Fallback solid
     return ["#" * 32 for _ in range(h)], False

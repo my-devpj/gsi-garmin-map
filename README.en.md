@@ -8,13 +8,13 @@ Hardware-verified on **Garmin Fenix 8 (51mm AMOLED, 454×454px)** — supports b
 
 > **Companion PC Viewer**: Want to inspect generated `.img` files in your browser before transferring to your watch? Check out the sister repo **[gsi-garmin-map-viewer](https://github.com/my-devpj/gsi-garmin-map-viewer)**.
 
-## Real-Hardware Gallery (Garmin Fenix 8 / 51mm AMOLED · 120m Scale)
+## Real-Hardware Gallery (Garmin Fenix 8 / 51mm AMOLED · 120m Scale · English Edition)
 
-| Kamikochi · Kappa Bridge (Alpine Contours & Azusa River) | Kamikochi · Tashiro Bridge (Riverbraids & Trails) |
+| Kamikochi · Kappa Bridge (Alpine Contours & Azusa River) | Kamikochi · Tashiro Bridge (Weston Monument & Trails) |
 | :---: | :---: |
-| ![Fenix 8 Kamikochi Kappa Bridge 120m](docs/images/fenix8_kamikochi_kappabashi.jpg) | ![Fenix 8 Kamikochi Tashiro Bridge 120m](docs/images/fenix8_kamikochi_tashirobashi.jpg) |
+| ![Fenix 8 EN Kamikochi Kappa Bridge 120m](docs/images/fenix8_en_kamikochi_kappabashi.jpg) | ![Fenix 8 EN Kamikochi Tashiro Bridge 120m](docs/images/fenix8_en_kamikochi_tashirobashi.jpg) |
 | **Kamakura · Route 134 (Coastline, Enoden & Alleys)** | **Tokyo Bay · Ariake JCT (6-Layer Overpass & Tunnels)** |
-| ![Fenix 8 Kamakura Route 134 120m](docs/images/fenix8_kamakura_r134.jpg) | ![Fenix 8 Ariake JCT 120m](docs/images/fenix8_ariake_jct.jpg) |
+| ![Fenix 8 EN Kamakura Route 134 120m](docs/images/fenix8_en_kamakura_r134.jpg) | ![Fenix 8 EN Ariake JCT 120m](docs/images/fenix8_en_ariake_jct.jpg) |
 
 ### Local Browser UI (`server/server.py`)
 

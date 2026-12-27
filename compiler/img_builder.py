@@ -140,11 +140,12 @@ def prepare_shared_mkgmap_assets(
     """Generate/refresh the 1-to-1 mkgmap style directory and TYP .txt file."""
     base_dir = WORK_DIR if asset_dir is None else asset_dir
     style_dir = generate_mkgmap_style(registry, base_dir / "style", route_numbers=route_numbers)
-    lang_sfx = f"_{lang}" if lang != "ja" else ""
+    # Give EN its own 8-char TYP prefix ("gsi_en__" -> GSI_EN__.TYP) distinct from JA ("gsi_std_" -> GSI_STD_.TYP)
+    typ_prefix = "gsi_en__" if lang == "en" else "gsi_std"
     typ_name = (
-        f"gsi_std_{profile.name}{lang_sfx}_fid{family_id}.txt"
+        f"{typ_prefix}_{profile.name}_fid{family_id}.txt"
         if family_id != FAMILY_ID
-        else f"gsi_std_{profile.name}{lang_sfx}.txt"
+        else f"{typ_prefix}_{profile.name}.txt"
     )
     typ_txt = generate_typ_txt(
         registry,
