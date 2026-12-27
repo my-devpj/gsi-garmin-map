@@ -16,8 +16,13 @@ The following files and runtime map tile sources are based on data published by 
 **License / Terms of Use**: [国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) (Government of Japan Standard Terms of Use v2.0 / compatible with CC BY 4.0).
 
 **Required Attribution**:
-> 出典：国土地理院（地理院地図Vectorを加工して作成）
-> Source: Geospatial Information Authority of Japan (GSI Vector Map, processed)
+> 出典：国土地理院（地理院地図Vector提供実験を加工して作成）
+> Source: Geospatial Information Authority of Japan (GSI Vector Map experimental tiles, processed)
+
+**Disclaimer & Scope**:
+- This project is an independent, unofficial personal tool and is neither created, endorsed, nor guaranteed by the Geospatial Information Authority of Japan (GSI).
+- No compiled `.img` map binaries or raw PBF vector tiles are distributed in this repository. Runtime tiles (`experimental_bvmap`) are experimental vector tiles provided under the [GSI Content Terms of Use](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) (not official Basic Survey Results under the Survey Act).
+- If you redistribute compiled `.img` files publicly or integrate Basic Survey Results such as GSI DEM data, please verify applicable GSI terms and Survey Act requirements yourself.
 
 ---
 

@@ -138,5 +138,6 @@ python -m compiler.img_builder 上高地 --preview
 ## ライセンス・出典
 
 - 本リポジトリのソースコード：[MIT License](LICENSE)
-- 地図スタイル・記号・図郭データおよび生成地図の元データ：**出典：国土地理院（地理院地図Vectorを加工して作成）**（詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照）
+- 地図スタイル・記号・図郭データおよび生成地図の元データ：**出典：国土地理院（地理院地図Vector提供実験を加工して作成）**（詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照）
 - バイナリ `.img` エンコードには外部ツール [mkgmap](https://www.mkgmap.org.uk/)（GPL、非同梱）を使用します。
+- ※本ツールは個人の非公式プロジェクトであり、国土地理院が作成・提供・保証するものではありません。本リポジトリには生成済みの `.img` 地図データ本体や PBF タイルは含まれておらず、利用時に参照する地理院地図 Vector 提供実験（`experimental_bvmap`）は [国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) に基づき利用しています。生成した `.img` を不特定多数へ再配布される場合や、基盤地図情報（DEM 等）を組み込む場合は、各自で最新の利用規約および測量法上の手続きをご確認ください。
