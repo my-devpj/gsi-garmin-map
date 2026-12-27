@@ -12,9 +12,9 @@ Hardware-verified on **Garmin Fenix 8 (51mm AMOLED, 454×454px)** — supports b
 
 | Kamikochi · Kappa Bridge (Alpine Contours & Azusa River) | Kamikochi · Tashiro Bridge (Weston Monument & Trails) |
 | :---: | :---: |
-| ![Fenix 8 EN Kamikochi Kappa Bridge 120m](docs/images/fenix8_en_kamikochi_kappabashi.jpg) | ![Fenix 8 EN Kamikochi Tashiro Bridge 120m](docs/images/fenix8_en_kamikochi_tashirobashi.jpg) |
+| <img src="docs/images/fenix8_en_kamikochi_kappabashi.jpg" width="360" alt="Fenix 8 EN Kamikochi Kappa Bridge 120m" /> | <img src="docs/images/fenix8_en_kamikochi_tashirobashi.jpg" width="360" alt="Fenix 8 EN Kamikochi Tashiro Bridge 120m" /> |
 | **Kamakura · Route 134 (Coastline, Enoden & Alleys)** | **Tokyo Bay · Ariake JCT (6-Layer Overpass & Tunnels)** |
-| ![Fenix 8 EN Kamakura Route 134 120m](docs/images/fenix8_en_kamakura_r134.jpg) | ![Fenix 8 EN Ariake JCT 120m](docs/images/fenix8_en_ariake_jct.jpg) |
+| <img src="docs/images/fenix8_en_kamakura_r134.jpg" width="360" alt="Fenix 8 EN Kamakura Route 134 120m" /> | <img src="docs/images/fenix8_en_ariake_jct.jpg" width="360" alt="Fenix 8 EN Ariake JCT 120m" /> |
 
 ### Local Browser UI (`server/server.py`)
 

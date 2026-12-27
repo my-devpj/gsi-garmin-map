@@ -20,9 +20,9 @@
 
 | 上高地・河童橋（山岳・等高線・梓川・小梨平） | 上高地・田代橋（河川中州・遊歩道・ウエストン碑） |
 | :---: | :---: |
-| ![Fenix 8 上高地・河童橋 120m](docs/images/fenix8_kamikochi_kappabashi.jpg) | ![Fenix 8 上高地・田代橋 120m](docs/images/fenix8_kamikochi_tashirobashi.jpg) |
+| <img src="docs/images/fenix8_kamikochi_kappabashi.jpg" width="360" alt="Fenix 8 上高地・河童橋 120m" /> | <img src="docs/images/fenix8_kamikochi_tashirobashi.jpg" width="360" alt="Fenix 8 上高地・田代橋 120m" /> |
 | **鎌倉高校前駅・国道 134 号（海岸・江ノ電・路地網）** | **東京湾岸・有明ＪＣＴ（6 層立体交差・地下トンネル）** |
-| ![Fenix 8 鎌倉高校前駅 120m](docs/images/fenix8_kamakura_r134.jpg) | ![Fenix 8 有明JCT 120m](docs/images/fenix8_ariake_jct.jpg) |
+| <img src="docs/images/fenix8_kamakura_r134.jpg" width="360" alt="Fenix 8 鎌倉高校前駅 120m" /> | <img src="docs/images/fenix8_ariake_jct.jpg" width="360" alt="Fenix 8 有明JCT 120m" /> |
 
 ### ブラウザ UI（`server/server.py`）
 
