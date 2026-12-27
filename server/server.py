@@ -34,17 +34,25 @@ from compiler import img_builder  # noqa: E402
 from compiler.config import (  # noqa: E402
     CACHE_PBF_DIR,
     CODE_PAGE,
+    CODE_PAGE_EN,
     COPYRIGHT_MSG,
+    COPYRIGHT_MSG_EN,
     FAMILY_ID,
+    FAMILY_ID_EN,
     OUTPUT_IMG_DIR,
     SOURCE_TILE_ZOOM,
     find_mkgmap_jar,
 )
+from compiler.naming import REGION_ROMAJI_BY_CODE  # noqa: E402
+from compiler.romaji_labels import kana_to_display_romaji  # noqa: E402
 
 UI_HTML_PATH = pathlib.Path(__file__).resolve().parent / "ui.html"
 STATE_FILE = OUTPUT_IMG_DIR / "selection_state.json"
 
 REGIONS_LIST = img_builder.load_region_catalog()
+for _r in REGIONS_LIST:
+    _r_rom = REGION_ROMAJI_BY_CODE.get(_r["code"], _r["code"])
+    _r["name_en"] = _r_rom.replace("_", " & ").title()
 REGIONS_BY_CODE = {r["code"]: r for r in REGIONS_LIST}
 ZUKAKU_LIST = img_builder.load_zukaku_catalog()
 ZUKAKU_BY_ID = {z["id"]: z for z in ZUKAKU_LIST}
@@ -53,6 +61,8 @@ ZUKAKU_BY_REGION: dict[str, list[dict[str, Any]]] = {}
 for _z in ZUKAKU_LIST:
     rc = _z.get("region_code") or "unknown"
     _z["region_code"] = rc
+    _z["name_en"] = kana_to_display_romaji(_z.get("kana") or "") or _z["img_stem"].split("_")[-1].title()
+    _z["region_en"] = REGIONS_BY_CODE[rc]["name_en"] if rc in REGIONS_BY_CODE else rc.title()
     ZUKAKU_BY_REGION.setdefault(rc, []).append(_z)
 
 BLOCK_ORDER = [
@@ -180,7 +190,9 @@ def list_output_files() -> list[dict[str, Any]]:
             "updated_at": int(st.st_mtime),
             "zukaku_id": zid,
             "zukaku_name": z["name"] if z else None,
+            "zukaku_name_en": z["name_en"] if z else None,
             "region": z["region"] if z else None,
+            "region_en": z["region_en"] if z else None,
             "preview_tag": ptag,
             "lang": flang,
             "is_bundle": zid is None,
@@ -449,8 +461,11 @@ def get_overview() -> dict[str, Any]:
     return {
         "output_dir": str(OUTPUT_IMG_DIR),
         "family_id": FAMILY_ID,
+        "family_id_en": FAMILY_ID_EN,
         "code_page": CODE_PAGE,
+        "code_page_en": CODE_PAGE_EN,
         "copyright": COPYRIGHT_MSG,
+        "copyright_en": COPYRIGHT_MSG_EN,
         "source_zoom": SOURCE_TILE_ZOOM,
         "cached_pbf_count": _count_cached_pbf(),
         "env": _check_environment(),
@@ -510,6 +525,8 @@ def get_map_grid() -> dict[str, Any]:
             round(float(z["lon_max"]), 5),
             built_map[zid]["filename"] if zid in built_map else z["img_filename"],
             flags,
+            z["name_en"],
+            z["region_en"],
         ])
     return {"count": len(rows), "sheets": rows}
 
@@ -528,8 +545,8 @@ def query_zukaku(region_code: str = "", q: str = "", flt: str = "", limit: int =
         if flt == "selected" and zid not in selected:
             continue
         if ql:
-            official_idx = f"{z['region']}:{z['go']}-{z['ban']} {z['region']} {z['go']}-{z['ban']}"
-            hay = f"{z['name']} {z['kana']} {z['region']} {zid} {z['img_stem']} {official_idx}".lower()
+            official_idx = f"{z['region']}:{z['go']}-{z['ban']} {z['region']} {z['go']}-{z['ban']} {z['region_en']} {z['go']}-{z['ban']}"
+            hay = f"{z['name']} {z['name_en']} {z['kana']} {z['region']} {z['region_en']} {zid} {z['img_stem']} {official_idx}".lower()
             if ql not in hay:
                 continue
         matched.append(z)
@@ -537,8 +554,8 @@ def query_zukaku(region_code: str = "", q: str = "", flt: str = "", limit: int =
     if ql and not region_code:
         matched.sort(
             key=lambda z: (
-                0 if z["name"].lower() == ql or z["kana"].lower() == ql else
-                1 if z["name"].lower().startswith(ql) or z["kana"].lower().startswith(ql) else 2,
+                0 if ql in (z["name"].lower(), z["name_en"].lower(), z["kana"].lower()) else
+                1 if z["name"].lower().startswith(ql) or z["name_en"].lower().startswith(ql) or z["kana"].lower().startswith(ql) else 2,
                 0 if z["id"] in built_map else 1,
                 z["region_code"],
                 z["go"],
@@ -743,18 +760,33 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[{time.strftime('%H:%M:%S')}] {msg}")
 
 
+class _ExclusiveHTTPServer(ThreadingHTTPServer):
+    # On Windows, SO_REUSEADDR allows a second process to silently bind to the same port
+    # while requests keep hitting the older process. Disabling it catches stale servers cleanly.
+    allow_reuse_address = platform.system() != "Windows"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="GSI Vector -> Garmin .img Local Browser UI Server")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8766, help="Port number (default: 8766)")
+    parser.add_argument("--lang", choices=["ja", "en"], default="ja", help="Initial browser UI language (default: ja)")
+    parser.add_argument("--en", action="store_true", help="Shorthand for --lang en (launch in English mode)")
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser on startup")
     args = parser.parse_args()
 
+    init_lang = "en" if (args.en or args.lang == "en") else "ja"
     OUTPUT_IMG_DIR.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
-    url = f"http://{args.host}:{args.port}/"
+    try:
+        server = _ExclusiveHTTPServer((args.host, args.port), Handler)
+    except OSError as exc:
+        print(f"ERROR: Port {args.port} is already in use ({exc}).")
+        print("  Stop any running `server/server.py` terminal first, or pass `--port 8767`.")
+        sys.exit(1)
+    url = f"http://{args.host}:{args.port}/" + ("?lang=en" if init_lang == "en" else "")
     env = _check_environment()
     print(f"GSI Garmin .img Builder Server running at {url}")
+    print(f"  Language   : {init_lang}")
     print(f"  Output dir : {OUTPUT_IMG_DIR}")
     print(f"  Java       : {'OK' if env['java_ok'] else 'MISSING'} ({env['java_version']})")
     print(f"  mkgmap.jar : {'OK' if env['mkgmap_ok'] else 'MISSING'} ({env['mkgmap_path']})")

@@ -199,14 +199,14 @@
 <header>
   <div class="title-wrap">
     <h1>
-      <span>🗺️ GSI Vector → Garmin .img マップビルダー</span>
+      <span id="appTitle">🗺️ GSI Vector → Garmin .img マップビルダー</span>
       <span class="pill accent">Fenix 8 AMOLED</span>
     </h1>
     <div class="meta-line" id="metaLine">読み込み中...</div>
   </div>
   <div class="header-actions">
-    <label class="mode-toggle" title="生成する地図ラベルの言語を切替（English は欧米版など非日本語 Garmin 向け CP1252 / FID=7782）">
-      <span>🌐 地図言語:</span>
+    <label class="mode-toggle" title="Switch map & UI language (English uses GSI English basemap tiles + CP1252 / FID=7782)">
+      <span id="langLabel">🌐 地図言語:</span>
       <select id="langSelect" onchange="onChangeLang()" style="background:#0b0f15;color:var(--text);border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:12px;cursor:pointer;">
         <option value="ja">日本語 (CP932)</option>
         <option value="en">English / Romaji (CP1252)</option>
@@ -214,9 +214,9 @@
     </label>
     <label class="mode-toggle" id="previewToggleWrap" style="display:none;" title="ON にすると _p01〜_pff の連番プレビュー名と専用 FID で出力します">
       <input type="checkbox" id="previewToggle" onchange="onTogglePreview()" />
-      <span>Preview版 (_p01..)</span>
+      <span>Preview (_p01..)</span>
     </label>
-    <button class="sm" onclick="openOutputDir()">📂 出力フォルダを開く</button>
+    <button class="sm" id="openOutBtn" onclick="openOutputDir()">📂 出力フォルダを開く</button>
     <button class="primary sm" id="headerBundleBtn" onclick="switchTab('bundle')">📦 複数図郭まとめ (0)</button>
   </div>
 </header>
@@ -232,8 +232,8 @@
   <button class="tab active" id="tab-map" onclick="switchTab('map')">🗺️ 地図から選択</button>
   <button class="tab" id="tab-regions" onclick="switchTab('regions')">🗾 全国 130 区分</button>
   <button class="tab" id="tab-list" onclick="switchTab('list')">📋 図郭リスト</button>
-  <button class="tab" id="tab-bundle" onclick="switchTab('bundle')">📦 複数図郭まとめ (<span id="tabSelCnt">0</span>)</button>
-  <button class="tab" id="tab-files" onclick="switchTab('files')">📁 出力 .img (<span id="tabFileCnt">0</span>)</button>
+  <button class="tab" id="tab-bundle" onclick="switchTab('bundle')">📦 <span id="tabBundleLbl">複数図郭まとめ</span> (<span id="tabSelCnt">0</span>)</button>
+  <button class="tab" id="tab-files" onclick="switchTab('files')">📁 <span id="tabFilesLbl">出力 .img</span> (<span id="tabFileCnt">0</span>)</button>
   <div class="search-wrap">
     <input type="search" id="searchBox" placeholder="図郭検索（例: 上高地, 穂高岳, 高山 7-2, 富士山, kamikouchi）..." oninput="onSearchInput()" onkeydown="if(event.key==='Enter') jumpSearch()" />
   </div>
@@ -245,55 +245,38 @@
     <div class="map-stage">
       <canvas id="mapCanvas"></canvas>
       <div class="map-controls">
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(36.20,138.20,5.6)">全国</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(43.20,142.80,7.2)">北海道</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(39.30,140.70,7.6)">東北</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(36.70,137.00,8.6)">北陸</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(35.80,139.65,8.8)">関東</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(35.65,137.75,8.4)">中部</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(34.70,135.50,8.8)">関西</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(34.85,132.90,8.4)">中国</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(33.75,133.55,8.8)">四国</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(32.80,130.80,8.0)">九州</button>
-        <button class="sm" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(26.35,127.80,9.2)">沖縄</button>
-        <label class="mode-toggle" style="background:rgba(12,36,54,.92);border-color:#0284c7;" title="ON にすると Shift を押さなくても地図クリックで複数図郭の追加・解除ができます">
+        <button class="sm" data-preset="japan" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(36.20,138.20,5.6)">全国</button>
+        <button class="sm" data-preset="hokkaido" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(43.20,142.80,7.2)">北海道</button>
+        <button class="sm" data-preset="tohoku" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(39.30,140.70,7.6)">東北</button>
+        <button class="sm" data-preset="hokuriku" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(36.70,137.00,8.6)">北陸</button>
+        <button class="sm" data-preset="kanto" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(35.80,139.65,8.8)">関東</button>
+        <button class="sm" data-preset="chubu" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(35.65,137.75,8.4)">中部</button>
+        <button class="sm" data-preset="kansai" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(34.70,135.50,8.8)">関西</button>
+        <button class="sm" data-preset="chugoku" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(34.85,132.90,8.4)">中国</button>
+        <button class="sm" data-preset="shikoku" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(33.75,133.55,8.8)">四国</button>
+        <button class="sm" data-preset="kyushu" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(32.80,130.80,8.0)">九州</button>
+        <button class="sm" data-preset="okinawa" style="background:rgba(21,27,36,.92)" onclick="jumpPreset(26.35,127.80,9.2)">沖縄</button>
+        <label class="mode-toggle" style="background:rgba(12,36,54,.92);border-color:#0284c7;" title="Click rectangles on map to toggle multi-selection without holding Shift">
           <input type="checkbox" id="multiSelectToggle" onchange="appState.multiSelectMode=this.checked" />
-          <span>クリックで複数選択</span>
+          <span id="multiSelectLbl">クリックで複数選択</span>
         </label>
       </div>
       <div class="map-zoom">
-        <button onclick="zoomMap(1)" title="拡大">+</button>
-        <button onclick="zoomMap(-1)" title="縮小">−</button>
+        <button onclick="zoomMap(1)" title="Zoom in">+</button>
+        <button onclick="zoomMap(-1)" title="Zoom out">−</button>
       </div>
-      <div class="map-legend">
-        <span><i class="dot" style="background:rgba(34,197,94,.45);border:1px solid #22c55e;"></i>生成済</span>
-        <span><i class="dot" style="background:rgba(56,189,248,.40);border:1px solid #38bdf8;"></i>選択中</span>
-        <span><i class="dot" style="background:rgba(245,158,11,.45);border:1px solid #f59e0b;"></i>生成中</span>
-        <span>クリック: 詳細 / Shift+クリック(または複数選択ON): 追加・解除</span>
-      </div>
+      <div class="map-legend" id="mapLegend"></div>
       <div class="map-tooltip" id="mapTooltip"></div>
     </div>
 
     <aside class="inspector">
-      <div id="inspectorBody">
-        <div style="font-weight:700;font-size:14px;margin-bottom:6px;">図郭をクリックして選択</div>
-        <div style="font-size:12px;color:var(--muted);line-height:1.6;">
-          地図上の 1:25,000 図郭の枠をクリックすると、単体 <code>.img</code> 生成や複数選択が行えます。<br><br>
-          ・ドラッグで移動、ホイールでズーム<br>
-          ・<strong>Shift + クリック</strong>（または上の「クリックで複数選択」ON）で複数図郭を連続選択<br>
-          ・右上の検索窓から図郭名・読み・<code>高山 7-2</code> で絞り込み
-        </div>
-      </div>
+      <div id="inspectorBody"></div>
 
       <div id="selectedPanel" class="card-sub"></div>
 
-      <details class="guide">
-        <summary>Fenix 8 への転送・設定ガイド</summary>
-        <div style="margin-top:8px;line-height:1.65;">
-          1. 図郭を選んで「.img 生成」を実行（1図郭 約1〜1.5分 / 約1.8MB）<br>
-          2. 出力先 <code id="guideOutDir">output/img/</code> の <code>.img</code> を USB (MTP) で Watch の <code>/Garmin/</code> へコピー<br>
-          3. Watch の <strong>地図レイヤー &gt; その他の地図</strong> で有効化し、<strong>地図テーマ &gt; なし</strong> にすると地理院標準地図の配色・立体交差・記号がそのまま表示されます。
-        </div>
+      <details class="guide" id="guideBox">
+        <summary id="guideSummary">Fenix 8 への転送・設定ガイド</summary>
+        <div id="guideContent" style="margin-top:8px;line-height:1.65;"></div>
       </details>
     </aside>
   </section>
@@ -311,7 +294,9 @@
 // ---------------------------------------------------------------------------
 // Global App State
 // ---------------------------------------------------------------------------
-const IS_DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
+const _URL_PARAMS = new URLSearchParams(window.location.search);
+const IS_DEV_MODE = _URL_PARAMS.get('dev') === '1';
+const _URL_LANG = _URL_PARAMS.get('lang');
 
 let appState = {
   tab: 'map',
@@ -320,27 +305,120 @@ let appState = {
   filter: '',
   page: 1,
   pageSize: 100,
-  lang: localStorage.getItem('gsi_map_lang') === 'en' ? 'en' : 'ja',
+  lang: (_URL_LANG === 'en' || (!_URL_LANG && localStorage.getItem('gsi_map_lang') === 'en')) ? 'en' : 'ja',
   previewMode: IS_DEV_MODE && localStorage.getItem('gsi_preview_mode') === '1',
   multiSelectMode: false,
   bundleNameDirty: false,
   customBundleName: '',
   dismissedFinishedTs: Number(sessionStorage.getItem('gsi_dismissed_ts') || '0'),
   overview: null,
-  gridSheets: [],       // [id, name, kana, region, go, ban, lat_min, lon_min, lat_max, lon_max, filename, flags]
+  gridSheets: [],       // [id, name, kana, region, go, ban, lat_min, lon_min, lat_max, lon_max, filename, flags, name_en, region_en]
   activeSheetId: null,
   hoverSheetIdx: -1,
 };
+
+const BLOCK_NAMES_EN = {
+  '北海道': 'Hokkaido', '東北': 'Tohoku', '関東': 'Kanto', '中部': 'Chubu',
+  '近畿': 'Kansai', '中国': 'Chugoku', '四国': 'Shikoku', '九州': 'Kyushu',
+  '沖縄・奄美': 'Okinawa & Amami', '伊豆・小笠原諸島': 'Izu & Ogasawara',
+};
+const PRESET_LABELS = {
+  ja: { japan:'全国', hokkaido:'北海道', tohoku:'東北', hokuriku:'北陸', kanto:'関東', chubu:'中部', kansai:'関西', chugoku:'中国', shikoku:'四国', kyushu:'九州', okinawa:'沖縄' },
+  en: { japan:'Japan', hokkaido:'Hokkaido', tohoku:'Tohoku', hokuriku:'Hokuriku', kanto:'Kanto', chubu:'Chubu', kansai:'Kansai', chugoku:'Chugoku', shikoku:'Shikoku', kyushu:'Kyushu', okinawa:'Okinawa' },
+};
+function isEn() { return appState.lang === 'en'; }
+function sheetNameEn(s) {
+  if (s[12]) return s[12];
+  const stem = String(s[10] || '').replace(/(_en)?(_p[0-9a-f]{2})?\.img$/i, '');
+  const tail = stem.split('_').pop() || '';
+  return tail ? (tail[0].toUpperCase() + tail.slice(1)) : s[1];
+}
+function sheetLabel(s) { return isEn() ? sheetNameEn(s) : s[1]; }
+function sheetRegion(s) { return (isEn() && s[13]) ? s[13] : s[3]; }
+function zukakuLabel(z) { return (isEn() && z.name_en) ? z.name_en : z.name; }
+function zukakuRegion(z) { return (isEn() && z.region_en) ? z.region_en : z.region; }
+
+function applyUiLanguage() {
+  const en = isEn();
+  document.documentElement.lang = en ? 'en' : 'ja';
+  document.title = en
+    ? 'GSI Vector → Garmin .img Map Builder'
+    : 'GSI Vector → Garmin .img マップビルダー';
+  document.getElementById('appTitle').textContent = en
+    ? '🗺️ GSI Vector → Garmin .img Map Builder'
+    : '🗺️ GSI Vector → Garmin .img マップビルダー';
+  document.getElementById('langLabel').textContent = en ? '🌐 Language:' : '🌐 地図言語:';
+  document.getElementById('openOutBtn').textContent = en ? '📂 Open Output Folder' : '📂 出力フォルダを開く';
+  document.getElementById('tab-map').textContent = en ? '🗺️ Select on Map' : '🗺️ 地図から選択';
+  document.getElementById('tab-regions').textContent = en ? '🗾 130 Regions' : '🗾 全国 130 区分';
+  document.getElementById('tab-list').textContent = en ? '📋 Sheet List' : '📋 図郭リスト';
+  document.getElementById('tabBundleLbl').textContent = en ? 'Bundle' : '複数図郭まとめ';
+  document.getElementById('tabFilesLbl').textContent = en ? 'Output .img' : '出力 .img';
+  document.getElementById('searchBox').placeholder = en
+    ? 'Search 1:25,000 sheets (e.g. Kamikochi, Fujisan, Kamakura, Takayama 7-2)...'
+    : '図郭検索（例: 上高地, 穂高岳, 高山 7-2, 富士山, kamikouchi）...';
+  document.getElementById('multiSelectLbl').textContent = en ? 'Click to multi-select' : 'クリックで複数選択';
+  const pl = PRESET_LABELS[en ? 'en' : 'ja'];
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    const k = btn.getAttribute('data-preset');
+    if (pl[k]) btn.textContent = pl[k];
+  });
+  document.getElementById('mapLegend').innerHTML = en
+    ? `<span><i class="dot" style="background:rgba(34,197,94,.45);border:1px solid #22c55e;"></i>Built</span>
+       <span><i class="dot" style="background:rgba(56,189,248,.40);border:1px solid #38bdf8;"></i>Selected</span>
+       <span><i class="dot" style="background:rgba(245,158,11,.45);border:1px solid #f59e0b;"></i>Building</span>
+       <span>Click: Inspect / Shift+Click (or Multi-select ON): Add or Remove</span>`
+    : `<span><i class="dot" style="background:rgba(34,197,94,.45);border:1px solid #22c55e;"></i>生成済</span>
+       <span><i class="dot" style="background:rgba(56,189,248,.40);border:1px solid #38bdf8;"></i>選択中</span>
+       <span><i class="dot" style="background:rgba(245,158,11,.45);border:1px solid #f59e0b;"></i>生成中</span>
+       <span>クリック: 詳細 / Shift+クリック(または複数選択ON): 追加・解除</span>`;
+  document.getElementById('guideSummary').textContent = en
+    ? 'Garmin Fenix 8 Transfer & Setup Guide'
+    : 'Fenix 8 への転送・設定ガイド';
+  document.getElementById('guideContent').innerHTML = en
+    ? `1. Select 1:25,000 sheet(s) (~10×11 km each) and build <code>*_en.img</code> (~15–45s / ~1.6–2.1 MB)<br>
+       2. Copy the <code>.img</code> file from <code id="guideOutDir">output/img/</code> to <code>/Garmin/</code> on your watch via USB (MTP), then reboot the watch once<br>
+       3. Enable <strong>GSI Standard Map EN</strong> in <strong>Map Layers &gt; Additional Maps</strong> and set <strong>Map Theme &gt; None</strong>.`
+    : `1. 図郭を選んで「.img 生成」を実行（1図郭 約15〜45秒 / 約1.6〜2.1MB）<br>
+       2. 出力先 <code id="guideOutDir">output/img/</code> の <code>.img</code> を USB (MTP) で Watch の <code>/Garmin/</code> へコピー後、本体を再起動<br>
+       3. Watch の <strong>地図レイヤー &gt; その他の地図</strong> で有効化し、<strong>地図テーマ &gt; なし</strong> にすると地理院標準地図の配色・立体交差・記号がそのまま表示されます。`;
+  if (!appState.activeSheetId) renderEmptyInspector();
+}
+
+function renderEmptyInspector() {
+  const en = isEn();
+  document.getElementById('inspectorBody').innerHTML = en
+    ? `<div style="font-weight:700;font-size:14px;margin-bottom:6px;">Click a 1:25,000 Sheet on the Map</div>
+       <div style="font-size:12px;color:var(--muted);line-height:1.6;">
+         Each rectangle is an official 1:25,000 GSI map sheet (~10×11 km). Click any sheet to build a single <code>.img</code> or bundle multiple sheets.<br><br>
+         ・Drag to pan, scroll wheel to zoom<br>
+         ・<strong>Shift + Click</strong> (or toggle "Click to multi-select") to select multiple adjacent sheets<br>
+         ・Use the top-right search box (e.g. <code>Kamikochi</code>, <code>Fujisan</code>, <code>Kamakura</code>)
+       </div>`
+    : `<div style="font-weight:700;font-size:14px;margin-bottom:6px;">図郭をクリックして選択</div>
+       <div style="font-size:12px;color:var(--muted);line-height:1.6;">
+         地図上の 1:25,000 図郭の枠をクリックすると、単体 <code>.img</code> 生成や複数選択が行えます。<br><br>
+         ・ドラッグで移動、ホイールでズーム<br>
+         ・<strong>Shift + クリック</strong>（または上の「クリックで複数選択」ON）で複数図郭を連続選択<br>
+         ・右上の検索窓から図郭名・読み・<code>高山 7-2</code> で絞り込み
+       </div>`;
+}
 
 if (IS_DEV_MODE) {
   document.getElementById('previewToggleWrap').style.display = 'inline-flex';
 }
 document.getElementById('langSelect').value = appState.lang;
+applyUiLanguage();
 function onChangeLang() {
   appState.lang = document.getElementById('langSelect').value === 'en' ? 'en' : 'ja';
   localStorage.setItem('gsi_map_lang', appState.lang);
+  appState.bundleNameDirty = false;
+  applyUiLanguage();
+  refreshOverview();
   renderSelectedPanel();
   if (appState.activeSheetId) renderInspector(appState.activeSheetId);
+  if (appState.tab === 'map') drawMap();
+  else renderActiveTab();
 }
 document.getElementById('previewToggle').checked = appState.previewMode;
 function onTogglePreview() {
@@ -381,24 +459,35 @@ async function refreshOverview() {
   const ov = await (await fetch('/api/overview')).json();
   appState.overview = ov;
 
+  const en = isEn();
   const env = ov.env || {};
-  const javaPill = env.java_ok ? `<span class="pill ok">Java OK</span>` : `<span class="pill err">Java 未検出</span>`;
-  const mkgPill = env.mkgmap_ok ? `<span class="pill ok">mkgmap OK</span>` : `<span class="pill err">mkgmap 未検出</span>`;
+  const javaPill = env.java_ok ? `<span class="pill ok">Java OK</span>` : `<span class="pill err">${en ? 'Java Missing' : 'Java 未検出'}</span>`;
+  const mkgPill = env.mkgmap_ok ? `<span class="pill ok">mkgmap OK</span>` : `<span class="pill err">${en ? 'mkgmap Missing' : 'mkgmap 未検出'}</span>`;
+  const cp = en ? (ov.code_page_en || 1252) : ov.code_page;
+  const fid = en ? (ov.family_id_en || 7782) : ov.family_id;
   document.getElementById('metaLine').innerHTML =
-    `<span>全国 ${ov.total_regions} 区分 / ${ov.total_zukaku.toLocaleString()} 図郭</span>` +
-    `<span class="pill">6層2パス立体交差・CP${ov.code_page}</span>` +
-    `<span class="pill">FID=${ov.family_id}</span>` +
-    `<span class="pill">キャッシュ ${ov.cached_pbf_count} タイル</span>` +
+    (en
+      ? `<span>${ov.total_regions} Regions / ${ov.total_zukaku.toLocaleString()} Sheets (1:25,000)</span>` +
+        `<span class="pill">6-Layer 2-Pass · CP${cp}</span>` +
+        `<span class="pill">FID=${fid}</span>` +
+        `<span class="pill">Cached ${ov.cached_pbf_count} tiles</span>`
+      : `<span>全国 ${ov.total_regions} 区分 / ${ov.total_zukaku.toLocaleString()} 図郭</span>` +
+        `<span class="pill">6層2パス立体交差・CP${cp}</span>` +
+        `<span class="pill">FID=${fid}</span>` +
+        `<span class="pill">キャッシュ ${ov.cached_pbf_count} タイル</span>`) +
     javaPill + mkgPill;
 
   document.getElementById('tabSelCnt').textContent = ov.selected_count;
   document.getElementById('tabFileCnt').textContent = ov.output_file_count;
-  document.getElementById('headerBundleBtn').textContent = `📦 複数図郭まとめ (${ov.selected_count})`;
-  document.getElementById('guideOutDir').textContent = 'output/img/';
-  document.getElementById('guideOutDir').title = ov.output_dir;
-  document.getElementById('footerOut').textContent = '出力先: output/img/';
+  document.getElementById('headerBundleBtn').textContent = en
+    ? `📦 Bundle (${ov.selected_count})`
+    : `📦 複数図郭まとめ (${ov.selected_count})`;
+  const gOut = document.getElementById('guideOutDir');
+  if (gOut) { gOut.textContent = 'output/img/'; gOut.title = ov.output_dir; }
+  document.getElementById('footerOut').textContent = (en ? 'Output: ' : '出力先: ') + 'output/img/';
   document.getElementById('footerOut').title = ov.output_dir;
-  if (ov.copyright) document.getElementById('footerAttr').textContent = ov.copyright;
+  const attr = en ? (ov.copyright_en || 'Source: GSI Japan (Vector Map)') : ov.copyright;
+  if (attr) document.getElementById('footerAttr').textContent = attr;
 
   // Progress banner
   const pbar = document.getElementById('progressBar');
@@ -410,9 +499,9 @@ async function refreshOverview() {
   if (ov.active_job) {
     const j = ov.active_job;
     pbar.className = 'progress-bar-wrap show';
-    pTitle.textContent = `⚙️ ${j.title}` + (ov.queue.length ? `（待機 +${ov.queue.length}件）` : '');
+    pTitle.textContent = `⚙️ ${j.title}` + (ov.queue.length ? (en ? ` (+${ov.queue.length} queued)` : `（待機 +${ov.queue.length}件）`) : '');
     pFill.style.width = `${Math.max(3, j.percent || 0)}%`;
-    pMsg.textContent = `${j.message} (${j.elapsed_sec}秒)`;
+    pMsg.textContent = `${j.message} (${j.elapsed_sec}${en ? 's' : '秒'})`;
     pAct.innerHTML = '';
   } else if (ov.last_completed && ov.last_completed.finished_at > appState.dismissedFinishedTs) {
     const lc = ov.last_completed;
@@ -420,19 +509,19 @@ async function refreshOverview() {
     lastFinishedTs = Math.max(lastFinishedTs, lc.finished_at);
     if (lc.ok) {
       pbar.className = 'progress-bar-wrap show done';
-      pTitle.textContent = `✅ 生成完了: ${lc.filename}`;
+      pTitle.textContent = (en ? '✅ Build Complete: ' : '✅ 生成完了: ') + lc.filename;
       pFill.style.width = '100%';
-      pMsg.textContent = `${fmtBytes(lc.size_bytes)} / ${lc.elapsed_sec}秒 / FID=${lc.family_id}`;
+      pMsg.textContent = `${fmtBytes(lc.size_bytes)} / ${lc.elapsed_sec}${en ? 's' : '秒'} / FID=${lc.family_id}`;
       pAct.innerHTML = `<div style="display:flex;gap:6px;align-items:center;">
-        <a class="btn ok sm" href="${lc.url}" onclick="setTimeout(() => dismissProgressBanner(${lc.finished_at}), 600)">⬇ ダウンロード</a>
-        <button class="sm" onclick="dismissProgressBanner(${lc.finished_at})" title="通知を閉じる">✕ 閉じる</button>
+        <a class="btn ok sm" href="${lc.url}" onclick="setTimeout(() => dismissProgressBanner(${lc.finished_at}), 600)">${en ? '⬇ Download' : '⬇ ダウンロード'}</a>
+        <button class="sm" onclick="dismissProgressBanner(${lc.finished_at})" title="${en ? 'Dismiss' : '通知を閉じる'}">${en ? '✕ Close' : '✕ 閉じる'}</button>
       </div>`;
     } else {
       pbar.className = 'progress-bar-wrap show fail';
-      pTitle.textContent = `❌ エラー: ${lc.title}`;
+      pTitle.textContent = (en ? '❌ Error: ' : '❌ エラー: ') + lc.title;
       pFill.style.width = '100%';
       pMsg.textContent = lc.error || 'Unknown error';
-      pAct.innerHTML = `<button class="sm" onclick="dismissProgressBanner(${lc.finished_at})">✕ 閉じる</button>`;
+      pAct.innerHTML = `<button class="sm" onclick="dismissProgressBanner(${lc.finished_at})">${en ? '✕ Close' : '✕ 閉じる'}</button>`;
     }
     if (justFinished) {
       await loadMapGrid();
@@ -467,47 +556,54 @@ async function loadMapGrid() {
 function renderSelectedPanel() {
   const el = document.getElementById('selectedPanel');
   if (!el) return;
+  const en = isEn();
   const sel = appState.gridSheets.filter(s => (s[11] & 2) !== 0);
   if (!sel.length) {
     appState.bundleNameDirty = false;
     appState.customBundleName = '';
-    el.innerHTML = `
-      <div style="font-weight:700;font-size:13px;margin-bottom:6px;">📦 複数図郭まとめ（選択中: 0 件）</div>
-      <div class="hint-box">
-        複数の隣接図郭を選んで <strong>1本の .img ファイルに結合</strong>（または図郭ごとに個別一括生成）できます。<br>
-        地図上で <strong>Shift+クリック</strong> か、上の「クリックで複数選択」を ON にして選んでください。
-      </div>`;
+    el.innerHTML = en
+      ? `<div style="font-weight:700;font-size:13px;margin-bottom:6px;">📦 Multi-Sheet Bundle (Selected: 0)</div>
+         <div class="hint-box">
+           Combine multiple adjacent sheets into <strong>one single .img file</strong> (or batch-build individually).<br>
+           Hold <strong>Shift+Click</strong> on the map, or enable "Click to multi-select" above.
+         </div>`
+      : `<div style="font-weight:700;font-size:13px;margin-bottom:6px;">📦 複数図郭まとめ（選択中: 0 件）</div>
+         <div class="hint-box">
+           複数の隣接図郭を選んで <strong>1本の .img ファイルに結合</strong>（または図郭ごとに個別一括生成）できます。<br>
+           地図上で <strong>Shift+クリック</strong> か、上の「クリックで複数選択」を ON にして選んでください。
+         </div>`;
     return;
   }
   const firstStem = sel[0][10].replace(/(_en)?(_p[0-9a-f]{2})?\.img$/i, '');
-  const defaultStem = `gsi_bundle_${firstStem}` + (sel.length > 1 ? `_plus${sel.length - 1}` : '') + (appState.lang === 'en' ? '_en' : '');
+  const defaultStem = `gsi_bundle_${firstStem}` + (sel.length > 1 ? `_plus${sel.length - 1}` : '') + (en ? '_en' : '');
   const curName = appState.bundleNameDirty ? appState.customBundleName : defaultStem;
 
   const listHtml = sel.map(s => {
     const clat = (s[6] + s[8]) / 2;
     const clon = (s[7] + s[9]) / 2;
     return `<div class="sel-item">
-      <span class="sel-item-name" onclick="focusOnMap('${esc(s[0])}', ${clat}, ${clon})" title="クリックで地図中央へ移動">
-        <strong>${esc(s[1])}</strong> <span style="color:var(--muted);font-size:11px;">(${esc(s[3])} ${s[4]}-${s[5]})</span>
+      <span class="sel-item-name" onclick="focusOnMap('${esc(s[0])}', ${clat}, ${clon})" title="${en ? 'Focus on map' : 'クリックで地図中央へ移動'}">
+        <strong>${esc(sheetLabel(s))}</strong> <span style="color:var(--muted);font-size:11px;">(${esc(sheetRegion(s))} ${s[4]}-${s[5]})</span>
       </span>
-      <button class="sel-remove" onclick="toggleSelect('${esc(s[0])}', false)" title="選択から外す">×</button>
+      <button class="sel-remove" onclick="toggleSelect('${esc(s[0])}', false)" title="${en ? 'Remove' : '選択から外す'}">×</button>
     </div>`;
   }).join('');
 
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-      <div style="font-weight:700;font-size:13px;">📦 選択中の図郭（${sel.length} 件）</div>
-      <button class="danger sm" style="padding:2px 8px;font-size:11px;" onclick="clearSelection()">全解除</button>
+      <div style="font-weight:700;font-size:13px;">${en ? `📦 Selected Sheets (${sel.length})` : `📦 選択中の図郭（${sel.length} 件）`}</div>
+      <button class="danger sm" style="padding:2px 8px;font-size:11px;" onclick="clearSelection()">${en ? 'Clear' : '全解除'}</button>
     </div>
     <div class="sel-list">${listHtml}</div>
     <div class="hint-box" style="margin-bottom:8px;">
-      <strong>1本に結合生成</strong>：選んだ ${sel.length} 図郭を 1 ファイル（1地図）にまとめて転送しやすくします。<br>
-      <strong>個別に一括生成</strong>：図郭ごとに別々の <code>.img</code> ファイルを順番に生成します。
+      ${en
+        ? `<strong>Bundle into 1 .img</strong>: combines all ${sel.length} sheets into a single Garmin map file.<br><strong>Build individually</strong>: queues one <code>.img</code> per sheet.`
+        : `<strong>1本に結合生成</strong>：選んだ ${sel.length} 図郭を 1 ファイル（1地図）にまとめて転送しやすくします。<br><strong>個別に一括生成</strong>：図郭ごとに別々の <code>.img</code> ファイルを順番に生成します。`}
     </div>
-    <input type="text" id="sideBundleName" value="${esc(curName)}" oninput="appState.bundleNameDirty=true;appState.customBundleName=this.value" placeholder="結合ファイル名（英数字）" style="margin-bottom:8px;" />
+    <input type="text" id="sideBundleName" value="${esc(curName)}" oninput="appState.bundleNameDirty=true;appState.customBundleName=this.value" placeholder="${en ? 'Bundle filename (ASCII)' : '結合ファイル名（英数字）'}" style="margin-bottom:8px;" />
     <div style="display:flex;flex-direction:column;gap:6px;">
-      <button class="primary sm" onclick="buildBundleFromSide()">📦 ${sel.length} 図郭を 1本の .img に結合生成 ${appState.previewMode ? '(Preview)' : ''}</button>
-      <button class="sm" onclick="buildSelectedIndividually()">⚡ ${sel.length} 図郭を個別に一括生成</button>
+      <button class="primary sm" onclick="buildBundleFromSide()">${en ? `📦 Bundle ${sel.length} Sheets into 1 .img` : `📦 ${sel.length} 図郭を 1本の .img に結合生成`} ${appState.previewMode ? '(Preview)' : ''}</button>
+      <button class="sm" onclick="buildSelectedIndividually()">${en ? `⚡ Build ${sel.length} Sheets Individually` : `⚡ ${sel.length} 図郭を個別に一括生成`}</button>
     </div>
   `;
 }
@@ -554,7 +650,7 @@ function jumpSearch() {
   const q = document.getElementById('searchBox').value.trim().toLowerCase();
   if (!q) return;
   const hit = appState.gridSheets.find(s =>
-    s[1].toLowerCase() === q || s[2].toLowerCase() === q || s[0].toLowerCase() === q
+    s[1].toLowerCase() === q || s[2].toLowerCase() === q || s[0].toLowerCase() === q || (s[12] && s[12].toLowerCase() === q)
   );
   if (hit && appState.tab === 'map') {
     const clat = (hit[6] + hit[8]) / 2;
@@ -571,16 +667,21 @@ function jumpSearch() {
 // ---------------------------------------------------------------------------
 async function renderRegions() {
   const ov = await refreshOverview();
+  const en = isEn();
   let html = '';
   for (const blk of ov.block_order) {
     const regs = ov.regions.filter(r => r.block === blk);
     if (!regs.length) continue;
-    html += `<div class="block-title">${esc(blk)}</div><div class="region-grid">`;
+    const blkTitle = en ? (BLOCK_NAMES_EN[blk] || blk) : blk;
+    html += `<div class="block-title">${esc(blkTitle)}</div><div class="region-grid">`;
     for (const r of regs) {
+      const rTitle = en ? `${r.name_en || r.name} (${r.name})` : r.name;
       html += `<div class="region-card" onclick="openRegion('${esc(r.code)}')">
-        <div style="font-weight:700;font-size:14px;">${esc(r.name)}</div>
+        <div style="font-weight:700;font-size:14px;">${esc(rTitle)}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:5px;">
-          ${r.count} 図郭 ・ 生成済 <strong style="color:var(--ok)">${r.built_count}</strong> ・ 選択 <strong style="color:var(--accent)">${r.selected_count}</strong>
+          ${en
+            ? `${r.count} sheets · Built <strong style="color:var(--ok)">${r.built_count}</strong> · Selected <strong style="color:var(--accent)">${r.selected_count}</strong>`
+            : `${r.count} 図郭 ・ 生成済 <strong style="color:var(--ok)">${r.built_count}</strong> ・ 選択 <strong style="color:var(--accent)">${r.selected_count}</strong>`}
         </div>
       </div>`;
     }
@@ -626,59 +727,65 @@ async function renderList() {
   const startIdx = total ? offset + 1 : 0;
   const endIdx = Math.min(total, offset + (data.items ? data.items.length : 0));
 
+  const en = isEn();
   const title = data.region
-    ? `${data.region.name} 区分（${total.toLocaleString()} 図郭）`
-    : (appState.filter === 'built' ? `生成済み図郭（${total.toLocaleString()} 件）` : `検索結果（${total.toLocaleString()} 件）`);
+    ? (en ? `${data.region.name_en || data.region.name} Region (${total.toLocaleString()} sheets)` : `${data.region.name} 区分（${total.toLocaleString()} 図郭）`)
+    : (appState.filter === 'built'
+        ? (en ? `Built Sheets (${total.toLocaleString()})` : `生成済み図郭（${total.toLocaleString()} 件）`)
+        : (en ? `Search Results (${total.toLocaleString()})` : `検索結果（${total.toLocaleString()} 件）`));
 
   const pagerHtml = totalPages > 1 ? `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;">
       <div style="font-size:12px;color:var(--muted);">
-        ${startIdx.toLocaleString()}〜${endIdx.toLocaleString()} 件を表示（全 ${total.toLocaleString()} 件 / ${appState.page} / ${totalPages} ページ）
+        ${en
+          ? `Showing ${startIdx.toLocaleString()}–${endIdx.toLocaleString()} of ${total.toLocaleString()} (Page ${appState.page} / ${totalPages})`
+          : `${startIdx.toLocaleString()}〜${endIdx.toLocaleString()} 件を表示（全 ${total.toLocaleString()} 件 / ${appState.page} / ${totalPages} ページ）`}
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-        <button class="sm" ${appState.page <= 1 ? 'disabled' : ''} onclick="goListPage(1)">« 最初</button>
-        <button class="sm" ${appState.page <= 1 ? 'disabled' : ''} onclick="goListPage(${appState.page - 1})">‹ 前へ</button>
+        <button class="sm" ${appState.page <= 1 ? 'disabled' : ''} onclick="goListPage(1)">${en ? '« First' : '« 最初'}</button>
+        <button class="sm" ${appState.page <= 1 ? 'disabled' : ''} onclick="goListPage(${appState.page - 1})">${en ? '‹ Prev' : '‹ 前へ'}</button>
         <span style="font-size:12px;color:var(--muted);padding:0 4px;">${appState.page} / ${totalPages}</span>
-        <button class="sm" ${appState.page >= totalPages ? 'disabled' : ''} onclick="goListPage(${appState.page + 1})">次へ ›</button>
-        <button class="sm" ${appState.page >= totalPages ? 'disabled' : ''} onclick="goListPage(${totalPages})">最後 »</button>
+        <button class="sm" ${appState.page >= totalPages ? 'disabled' : ''} onclick="goListPage(${appState.page + 1})">${en ? 'Next ›' : '次へ ›'}</button>
+        <button class="sm" ${appState.page >= totalPages ? 'disabled' : ''} onclick="goListPage(${totalPages})">${en ? 'Last »' : '最後 »'}</button>
       </div>
     </div>` : '';
 
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
     <div style="font-weight:700;font-size:15px;">${esc(title)}</div>
     <div style="display:flex;gap:6px;">
-      <button class="sm" onclick="appState.region='';appState.filter='built';appState.page=1;renderList()">生成済のみ</button>
-      <button class="sm" onclick="appState.region='';appState.filter='';appState.q='';appState.page=1;document.getElementById('searchBox').value='';renderList()">全表示</button>
-      ${data.region ? `<button class="sm" onclick="selectAllRegion(${JSON.stringify(data.items.map(i=>i.id))})">このページを全選択</button>` : ''}
+      <button class="sm" onclick="appState.region='';appState.filter='built';appState.page=1;renderList()">${en ? 'Built Only' : '生成済のみ'}</button>
+      <button class="sm" onclick="appState.region='';appState.filter='';appState.q='';appState.page=1;document.getElementById('searchBox').value='';renderList()">${en ? 'Show All' : '全表示'}</button>
+      ${data.region ? `<button class="sm" onclick="selectAllRegion(${JSON.stringify(data.items.map(i=>i.id))})">${en ? 'Select Page' : 'このページを全選択'}</button>` : ''}
     </div>
   </div>${pagerHtml}`;
 
   if (!data.items.length) {
-    html += `<div class="card" style="color:var(--muted);">該当する図郭がありません。</div>`;
+    html += `<div class="card" style="color:var(--muted);">${en ? 'No matching sheets found.' : '該当する図郭がありません。'}</div>`;
     document.getElementById('view-other').innerHTML = html;
     return;
   }
 
   html += `<table><thead><tr>
-    <th style="width:46px;">結合</th><th>図郭名</th><th>公式索引 / ファイル名</th><th>状態 / サイズ</th><th>操作</th>
+    <th style="width:46px;">${en ? 'Sel' : '結合'}</th><th>${en ? 'Sheet' : '図郭名'}</th><th>${en ? 'Index / Filename' : '公式索引 / ファイル名'}</th><th>${en ? 'Status / Size' : '状態 / サイズ'}</th><th>${en ? 'Actions' : '操作'}</th>
   </tr></thead><tbody>`;
   for (const z of data.items) {
-    let st = `<span style="color:var(--muted)">未生成</span>`;
-    if (z.building) st = `<span class="st-run">生成中...</span>`;
-    else if (z.queued) st = `<span class="st-run">待機中</span>`;
-    else if (z.built) st = `<span class="st-ok">生成済</span> (${fmtBytes(z.size_bytes)})` + (z.built_preview_tag ? ` <span class="pill accent">${esc(z.built_preview_tag)}</span>` : '');
+    let st = `<span style="color:var(--muted)">${en ? 'Not built' : '未生成'}</span>`;
+    if (z.building) st = `<span class="st-run">${en ? 'Building...' : '生成中...'}</span>`;
+    else if (z.queued) st = `<span class="st-run">${en ? 'Queued' : '待機中'}</span>`;
+    else if (z.built) st = `<span class="st-ok">${en ? 'Built' : '生成済'}</span> (${fmtBytes(z.size_bytes)})` + (z.built_preview_tag ? ` <span class="pill accent">${esc(z.built_preview_tag)}</span>` : '');
     const err = z.error ? `<div class="err-text">${esc(z.error)}</div>` : '';
     const dl = z.built ? `<a class="btn ok sm" href="/api/download/${encodeURIComponent(z.built_filename)}">⬇ DL</a>` : '';
+    const subTxt = en ? z.name : z.kana;
     html += `<tr>
       <td><input type="checkbox" ${z.selected ? 'checked' : ''} onchange="toggleSelect('${esc(z.id)}', this.checked)" /></td>
-      <td><strong>${esc(z.name)}</strong><div style="font-size:11px;color:var(--muted);">${esc(z.kana)}</div></td>
-      <td>${esc(z.region)} ${z.go}-${z.ban}<div style="margin-top:2px;"><code>${esc(z.built_filename)}</code></div></td>
+      <td><strong>${esc(zukakuLabel(z))}</strong><div style="font-size:11px;color:var(--muted);">${esc(subTxt)}</div></td>
+      <td>${esc(zukakuRegion(z))} ${z.go}-${z.ban}<div style="margin-top:2px;"><code>${esc(z.built_filename)}</code></div></td>
       <td>${st}${err}</td>
       <td>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="primary sm" ${(z.building || z.queued) ? 'disabled' : ''} onclick="buildOne('${esc(z.id)}')">${z.built ? '再生成' : '.img 生成'}</button>
+          <button class="primary sm" ${(z.building || z.queued) ? 'disabled' : ''} onclick="buildOne('${esc(z.id)}')">${en ? (z.built ? 'Rebuild' : 'Build .img') : (z.built ? '再生成' : '.img 生成')}</button>
           ${dl}
-          <button class="sm" onclick="focusOnMap('${esc(z.id)}', ${z.center_lat}, ${z.center_lon})">地図で表示</button>
+          <button class="sm" onclick="focusOnMap('${esc(z.id)}', ${z.center_lat}, ${z.center_lon})">${en ? 'Map' : '地図で表示'}</button>
         </div>
       </td>
     </tr>`;
@@ -689,43 +796,45 @@ async function renderList() {
 
 async function renderBundle() {
   const ov = await refreshOverview();
+  const en = isEn();
   const data = await (await fetch('/api/zukaku?filter=selected')).json();
   const items = data.items || [];
   const defaultStem = items.length
-    ? `gsi_bundle_${items[0].img_stem}` + (items.length > 1 ? `_plus${items.length - 1}` : '')
-    : 'gsi_bundle';
+    ? `gsi_bundle_${items[0].img_stem}` + (items.length > 1 ? `_plus${items.length - 1}` : '') + (en ? '_en' : '')
+    : (en ? 'gsi_bundle_en' : 'gsi_bundle');
 
   let html = `<div class="card" style="margin-bottom:14px;">
-    <div style="font-weight:700;font-size:15px;margin-bottom:8px;">📦 複数図郭まとめ（1本に結合 ／ 個別一括生成）</div>
+    <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${en ? '📦 Multi-Sheet Bundle (Combine into 1 .img or Batch Build)' : '📦 複数図郭まとめ（1本に結合 ／ 個別一括生成）'}</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">
-      隣接する複数図郭（例：上高地・穂高岳周辺 4図郭、富士山周辺など）を<strong>1本の <code>.img</code> ファイルに結合</strong>して Fenix 8 で 1つの地図として管理するか、<strong>図郭ごとに個別の <code>.img</code> を順番に一括生成</strong>できます。<br>
-      地図上で <strong>Shift + クリック</strong>（「クリックで複数選択」ON でも可）、またはリストのチェックボックスで図郭を選んでください。
+      ${en
+        ? `Combine adjacent 1:25,000 sheets (e.g. Kamikochi & Mt. Hotaka) into <strong>one single <code>.img</code> file</strong>, or queue individual builds per sheet.<br>Use <strong>Shift + Click</strong> on the map (or enable "Click to multi-select") to select sheets.`
+        : `隣接する複数図郭（例：上高地・穂高岳周辺 4図郭、富士山周辺など）を<strong>1本の <code>.img</code> ファイルに結合</strong>して Fenix 8 で 1つの地図として管理するか、<strong>図郭ごとに個別の <code>.img</code> を順番に一括生成</strong>できます。<br>地図上で <strong>Shift + クリック</strong>（「クリックで複数選択」ON でも可）、またはリストのチェックボックスで図郭を選んでください。`}
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-      <input type="text" id="bundleNameInput" style="max-width:340px;" value="${esc(defaultStem)}" placeholder="結合ファイル名 (英数字・拡張子不要)" />
+      <input type="text" id="bundleNameInput" style="max-width:340px;" value="${esc(defaultStem)}" placeholder="${en ? 'Bundle filename (ASCII, no extension)' : '結合ファイル名 (英数字・拡張子不要)'}" />
       <button class="primary" ${items.length === 0 ? 'disabled' : ''} onclick="buildBundle()">
-        📦 選択 ${items.length} 図郭を 1本の .img に結合生成 ${appState.previewMode ? '(Preview)' : ''}
+        ${en ? `📦 Bundle ${items.length} Sheets into 1 .img` : `📦 選択 ${items.length} 図郭を 1本の .img に結合生成`} ${appState.previewMode ? '(Preview)' : ''}
       </button>
       <button ${items.length === 0 ? 'disabled' : ''} onclick="buildSelectedIndividually()">
-        ⚡ 個別に一括生成 (${items.length} 件)
+        ${en ? `⚡ Build Individually (${items.length})` : `⚡ 個別に一括生成 (${items.length} 件)`}
       </button>
-      <button class="danger sm" ${items.length === 0 ? 'disabled' : ''} onclick="clearSelection()">選択をすべて解除</button>
+      <button class="danger sm" ${items.length === 0 ? 'disabled' : ''} onclick="clearSelection()">${en ? 'Clear All' : '選択をすべて解除'}</button>
     </div>
     ${ov.bundle_error ? `<div class="err-text" style="margin-top:8px;">${esc(ov.bundle_error)}</div>` : ''}
   </div>`;
 
   if (!items.length) {
-    html += `<div class="card" style="color:var(--muted);">現在選択中の図郭はありません。「🗺️ 地図から選択」で図郭を Shift+クリックするか、「📋 図郭リスト」でチェックを入れてください。</div>`;
+    html += `<div class="card" style="color:var(--muted);">${en ? 'No sheets selected. Shift+Click rectangles on the Map tab or check boxes in the Sheet List.' : '現在選択中の図郭はありません。「🗺️ 地図から選択」で図郭を Shift+クリックするか、「📋 図郭リスト」でチェックを入れてください。'}</div>`;
   } else {
-    html += `<table><thead><tr><th>図郭名</th><th>公式索引</th><th>緯度・経度範囲</th><th>操作</th></tr></thead><tbody>`;
+    html += `<table><thead><tr><th>${en ? 'Sheet' : '図郭名'}</th><th>${en ? 'Index' : '公式索引'}</th><th>${en ? 'Lat / Lon Bounds' : '緯度・経度範囲'}</th><th>${en ? 'Actions' : '操作'}</th></tr></thead><tbody>`;
     for (const z of items) {
       html += `<tr>
-        <td><strong>${esc(z.name)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(z.kana)}</span></td>
-        <td>${esc(z.region)} ${z.go}-${z.ban}</td>
+        <td><strong>${esc(zukakuLabel(z))}</strong> <span style="font-size:11px;color:var(--muted);">${esc(en ? z.name : z.kana)}</span></td>
+        <td>${esc(zukakuRegion(z))} ${z.go}-${z.ban}</td>
         <td style="font-size:12px;color:var(--muted);">${z.lat_min.toFixed(3)}..${z.lat_max.toFixed(3)} / ${z.lon_min.toFixed(3)}..${z.lon_max.toFixed(3)}</td>
         <td>
-          <button class="sm" onclick="focusOnMap('${esc(z.id)}', ${z.center_lat}, ${z.center_lon})">地図</button>
-          <button class="danger sm" onclick="toggleSelect('${esc(z.id)}', false)">除外</button>
+          <button class="sm" onclick="focusOnMap('${esc(z.id)}', ${z.center_lat}, ${z.center_lon})">${en ? 'Map' : '地図'}</button>
+          <button class="danger sm" onclick="toggleSelect('${esc(z.id)}', false)">${en ? 'Remove' : '除外'}</button>
         </td>
       </tr>`;
     }
@@ -736,30 +845,33 @@ async function renderBundle() {
 
 async function renderFiles() {
   await refreshOverview();
+  const en = isEn();
   const data = await (await fetch('/api/files')).json();
   const files = data.files || [];
 
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
     <div>
-      <div style="font-weight:700;font-size:15px;">📁 出力フォルダ内の .img ファイル（${files.length} 件）</div>
+      <div style="font-weight:700;font-size:15px;">${en ? `📁 Output .img Files (${files.length})` : `📁 出力フォルダ内の .img ファイル（${files.length} 件）`}</div>
       <div style="font-size:12px;color:var(--muted);margin-top:2px;"><code title="${esc(data.output_dir)}">output/img/</code></div>
     </div>
-    <button class="sm" onclick="openOutputDir()">📂 フォルダを開く</button>
+    <button class="sm" onclick="openOutputDir()">${en ? '📂 Open Folder' : '📂 フォルダを開く'}</button>
   </div>`;
 
   if (!files.length) {
-    html += `<div class="card" style="color:var(--muted);">まだ .img ファイルが生成されていません。</div>`;
+    html += `<div class="card" style="color:var(--muted);">${en ? 'No .img files generated yet.' : 'まだ .img ファイルが生成されていません。'}</div>`;
     document.getElementById('view-other').innerHTML = html;
     return;
   }
 
-  html += `<table><thead><tr><th>ファイル名</th><th>種別 / 図郭</th><th>サイズ</th><th>更新日時</th><th>操作</th></tr></thead><tbody>`;
+  html += `<table><thead><tr><th>${en ? 'Filename' : 'ファイル名'}</th><th>${en ? 'Type / Sheet' : '種別 / 図郭'}</th><th>${en ? 'Size' : 'サイズ'}</th><th>${en ? 'Updated' : '更新日時'}</th><th>${en ? 'Actions' : '操作'}</th></tr></thead><tbody>`;
   for (const f of files) {
     const langBadge = f.lang === 'en' ? ` <span class="pill accent">EN</span>` : '';
+    const zName = en ? (f.zukaku_name_en || f.zukaku_name) : f.zukaku_name;
+    const rName = en ? (f.region_en || f.region) : f.region;
     const kind = f.is_bundle
-      ? `<span class="pill accent">結合 .img</span>${langBadge}`
-      : `<strong>${esc(f.zukaku_name)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(f.region)}</span>${langBadge}` +
-        (f.preview_tag ? ` <span class="pill accent">${esc(f.preview_tag)}</span>` : ` <span class="pill ok">通常版</span>`);
+      ? `<span class="pill accent">${en ? 'Bundle .img' : '結合 .img'}</span>${langBadge}`
+      : `<strong>${esc(zName)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(rName)}</span>${langBadge}` +
+        (f.preview_tag ? ` <span class="pill accent">${esc(f.preview_tag)}</span>` : ` <span class="pill ok">${en ? 'Release' : '通常版'}</span>`);
     html += `<tr>
       <td><code>${esc(f.filename)}</code></td>
       <td>${kind}</td>
@@ -767,13 +879,13 @@ async function renderFiles() {
       <td style="font-size:12px;color:var(--muted);">${fmtTime(f.updated_at)}</td>
       <td>
         <div style="display:flex;gap:6px;">
-          <a class="btn ok sm" href="${f.url}">⬇ ダウンロード</a>
-          <button class="danger sm" onclick="deleteFile('${esc(f.filename)}')">削除</button>
+          <a class="btn ok sm" href="${f.url}">${en ? '⬇ Download' : '⬇ ダウンロード'}</a>
+          <button class="danger sm" onclick="deleteFile('${esc(f.filename)}')">${en ? 'Delete' : '削除'}</button>
         </div>
       </td>
     </tr>`;
   }
-  html += `</tbody></table>${pagerHtml}`;
+  html += `</tbody></table>`;
   document.getElementById('view-other').innerHTML = html;
 }
 
@@ -887,21 +999,22 @@ async function renderInspector(id) {
   const data = await (await fetch('/api/zukaku?q=' + encodeURIComponent(id))).json();
   const z = (data.items || []).find(item => item.id === id);
   if (!z) return;
+  const en = isEn();
 
   const isBusy = z.building || z.queued;
-  let stBadge = `<span class="pill">未生成</span>`;
-  if (z.building) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">⚙️ 生成中...</span>`;
-  else if (z.queued) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">⏳ キュー待機中</span>`;
-  else if (z.built) stBadge = `<span class="pill ok">✅ 生成済 (${fmtBytes(z.size_bytes)})</span>`;
+  let stBadge = `<span class="pill">${en ? 'Not built' : '未生成'}</span>`;
+  if (z.building) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">${en ? '⚙️ Building...' : '⚙️ 生成中...'}</span>`;
+  else if (z.queued) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">${en ? '⏳ Queued' : '⏳ キュー待機中'}</span>`;
+  else if (z.built) stBadge = `<span class="pill ok">${en ? '✅ Built' : '✅ 生成済'} (${fmtBytes(z.size_bytes)})</span>`;
 
-  const langSfx = appState.lang === 'en' ? '_en' : '';
+  const langSfx = en ? '_en' : '';
   const modeHint = appState.previewMode
-    ? `出力 (Preview${appState.lang === 'en' ? ' / EN' : ''}): <code>${esc(z.img_stem)}${langSfx}_pXX.img</code>`
-    : `出力ファイル${appState.lang === 'en' ? ' (English / CP1252)' : ''}: <code>${esc(z.img_stem)}${langSfx}.img</code>`;
+    ? `${en ? 'Output (Preview' : '出力 (Preview'}${en ? ' / EN' : ''}): <code>${esc(z.img_stem)}${langSfx}_pXX.img</code>`
+    : `${en ? 'Output (English / CP1252)' : '出力ファイル'}: <code>${esc(z.img_stem)}${langSfx}.img</code>`;
 
   const filesHtml = (z.built_files && z.built_files.length)
     ? `<div style="margin-top:10px;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">生成済みファイル:</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">${en ? 'Built files:' : '生成済みファイル:'}</div>
         ${z.built_files.map(fn => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;">
           <code style="overflow:hidden;text-overflow:ellipsis;">${esc(fn)}</code>
           <a class="btn ok sm" href="/api/download/${encodeURIComponent(fn)}">⬇ DL</a>
@@ -909,27 +1022,32 @@ async function renderInspector(id) {
       </div>`
     : '';
 
+  const mainName = zukakuLabel(z);
+  const subLine = en
+    ? `${esc(z.name)} · ${esc(zukakuRegion(z))} ${z.go}-${z.ban}`
+    : `${esc(z.kana)} ・ ${esc(z.region)} ${z.go}-${z.ban}`;
+
   document.getElementById('inspectorBody').innerHTML = `
     <div class="card-sub">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
-          <div style="font-size:18px;font-weight:700;">${esc(z.name)}</div>
-          <div style="font-size:12px;color:var(--muted);">${esc(z.kana)} ・ ${esc(z.region)} ${z.go}-${z.ban}</div>
+          <div style="font-size:18px;font-weight:700;">${esc(mainName)}</div>
+          <div style="font-size:12px;color:var(--muted);">${subLine}</div>
         </div>
         ${stBadge}
       </div>
       <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;">
         ID: <code>${esc(z.id)}</code><br>
-        範囲: N${z.lat_min.toFixed(4)}°〜${z.lat_max.toFixed(4)}° / E${z.lon_min.toFixed(4)}°〜${z.lon_max.toFixed(4)}°<br>
+        ${en ? 'Bounds' : '範囲'}: N${z.lat_min.toFixed(4)}°〜${z.lat_max.toFixed(4)}° / E${z.lon_min.toFixed(4)}°〜${z.lon_max.toFixed(4)}°<br>
         ${modeHint}
       </div>
       ${z.error ? `<div class="err-text">${esc(z.error)}</div>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
         <button class="primary" ${isBusy ? 'disabled' : ''} onclick="buildOne('${esc(z.id)}')">
-          ${isBusy ? '処理中...' : (z.built ? '🔄 この図郭を再生成' : '⚡ この図郭の .img を生成')}
+          ${isBusy ? (en ? 'Building...' : '処理中...') : (en ? (z.built ? '🔄 Rebuild .img (EN)' : '⚡ Build .img (EN)') : (z.built ? '🔄 この図郭を再生成' : '⚡ この図郭の .img を生成'))}
         </button>
         <button onclick="toggleSelect('${esc(z.id)}', ${!z.selected})">
-          ${z.selected ? '✓ 複数選択リストから外す' : '＋ 複数選択リストに追加（結合・一括生成用）'}
+          ${z.selected ? (en ? '✓ Remove from bundle list' : '✓ 複数選択リストから外す') : (en ? '＋ Add to bundle / batch list' : '＋ 複数選択リストに追加（結合・一括生成用）')}
         </button>
       </div>
       ${filesHtml}
@@ -968,14 +1086,14 @@ function resizeCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-function getBasemapTile(z, x, y) {
-  const key = `${z}/${x}/${y}`;
+function getBasemapTile(base, z, x, y) {
+  const key = `${base}/${z}/${x}/${y}`;
   if (tileCache.has(key)) return tileCache.get(key);
   const entry = { img: new Image(), loaded: false, failed: false };
   entry.img.crossOrigin = 'anonymous';
   entry.img.onload = () => { entry.loaded = true; drawMap(); };
   entry.img.onerror = () => { entry.failed = true; };
-  entry.img.src = `https://cyberjapandata.gsi.go.jp/xyz/std/${z}/${x}/${y}.png`;
+  entry.img.src = `https://cyberjapandata.gsi.go.jp/xyz/${base}/${z}/${x}/${y}.png`;
   if (tileCache.size > MAX_TILE_CACHE) {
     const firstKey = tileCache.keys().next().value;
     tileCache.delete(firstKey);
@@ -999,8 +1117,10 @@ function drawMap() {
   const left = cx - W / 2;
   const top = cy - H / 2;
 
-  // 1. GSI Standard Basemap tiles
-  const tz = Math.max(5, Math.min(14, Math.round(z)));
+  // 1. GSI Basemap tiles: std (z=5..14) for Japanese, official GSI english (z=5..11) for English
+  const basemap = isEn() ? 'english' : 'std';
+  const maxTileZ = isEn() ? 11 : 14;
+  const tz = Math.max(5, Math.min(maxTileZ, Math.round(z)));
   const scale = Math.pow(2, z - tz);
   const tilePx = 256 * scale;
   const nTiles = Math.pow(2, tz);
@@ -1015,7 +1135,7 @@ function drawMap() {
     if (tx < 0 || tx >= nTiles) continue;
     for (let ty = y0; ty <= y1; ty++) {
       if (ty < 0 || ty >= nTiles) continue;
-      const t = getBasemapTile(tz, tx, ty);
+      const t = getBasemapTile(basemap, tz, tx, ty);
       const dx = tx * tilePx - left;
       const dy = ty * tilePx - top;
       if (t.loaded) {
@@ -1072,14 +1192,37 @@ function drawMap() {
     ctx.strokeRect(sx0, sy0, rw, rh);
 
     if (showLabels && rw >= 36 && rh >= 22) {
-      const fsize = Math.max(10, Math.min(13, Math.floor(rw / 6.5)));
-      ctx.font = `700 ${fsize}px -apple-system, "Yu Gothic UI", sans-serif`;
       const tx = sx0 + rw / 2, ty = sy0 + rh / 2;
+      const color = isActive ? '#be123c' : (isSel ? '#0369a1' : (isBuilt ? '#15803d' : '#111827'));
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-      ctx.strokeText(s[1], tx, ty);
-      ctx.fillStyle = isActive ? '#be123c' : (isSel ? '#0369a1' : (isBuilt ? '#15803d' : '#111827'));
-      ctx.fillText(s[1], tx, ty);
+      if (isEn()) {
+        const enLbl = sheetNameEn(s);
+        const enSize = Math.max(9, Math.min(12, Math.floor(rw / 8.0)));
+        if (rh >= 30 && rw >= 44) {
+          const jaSize = Math.max(8, Math.min(10, enSize - 1));
+          const gapY = Math.round((enSize + jaSize) * 0.34);
+          ctx.font = `700 ${enSize}px -apple-system, "Segoe UI", sans-serif`;
+          ctx.strokeText(enLbl, tx, ty - gapY);
+          ctx.fillStyle = color;
+          ctx.fillText(enLbl, tx, ty - gapY);
+          ctx.font = `600 ${jaSize}px -apple-system, "Yu Gothic UI", sans-serif`;
+          ctx.strokeText(s[1], tx, ty + gapY + 1);
+          ctx.fillStyle = 'rgba(51,65,85,0.92)';
+          ctx.fillText(s[1], tx, ty + gapY + 1);
+        } else {
+          ctx.font = `700 ${enSize}px -apple-system, "Segoe UI", sans-serif`;
+          ctx.strokeText(enLbl, tx, ty);
+          ctx.fillStyle = color;
+          ctx.fillText(enLbl, tx, ty);
+        }
+      } else {
+        const fsize = Math.max(10, Math.min(13, Math.floor(rw / 6.5)));
+        ctx.font = `700 ${fsize}px -apple-system, "Yu Gothic UI", sans-serif`;
+        ctx.strokeText(s[1], tx, ty);
+        ctx.fillStyle = color;
+        ctx.fillText(s[1], tx, ty);
+      }
     }
   }
 }
@@ -1141,10 +1284,14 @@ window.addEventListener('mousemove', e => {
   }
   if (idx >= 0) {
     const s = appState.gridSheets[idx];
+    const dispFn = isEn() ? s[10].replace(/(_en)?\.img$/i, '_en.img') : s[10];
+    const titleHtml = (isEn() && s[12])
+      ? `<strong>${esc(s[12])}</strong> <span style="color:var(--muted)">${esc(s[1])} (${esc(sheetRegion(s))} ${s[4]}-${s[5]})</span>`
+      : `<strong>${esc(s[1])}</strong> <span style="color:var(--muted)">(${esc(s[3])} ${s[4]}-${s[5]})</span>`;
     tip.style.display = 'block';
-    tip.style.left = Math.min(rect.width - 210, px + 14) + 'px';
+    tip.style.left = Math.min(rect.width - 230, px + 14) + 'px';
     tip.style.top = Math.max(8, py - 12) + 'px';
-    tip.innerHTML = `<strong>${esc(s[1])}</strong> <span style="color:var(--muted)">(${esc(s[3])} ${s[4]}-${s[5]})</span><div style="font-size:11px;color:var(--muted);margin-top:2px;"><code>${esc(s[10])}</code></div>`;
+    tip.innerHTML = `${titleHtml}<div style="font-size:11px;color:var(--muted);margin-top:2px;"><code>${esc(dispFn)}</code></div>`;
   } else {
     tip.style.display = 'none';
   }

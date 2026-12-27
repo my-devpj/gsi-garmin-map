@@ -16,10 +16,10 @@ Hardware-verified on **Garmin Fenix 8 (51mm AMOLED, 454×454px)** — supports b
 | **Kamakura · Route 134 (Coastline, Enoden & Alleys)** | **Tokyo Bay · Ariake JCT (6-Layer Overpass & Tunnels)** |
 | <img src="docs/images/fenix8_en_kamakura_r134.jpg" width="360" alt="Fenix 8 EN Kamakura Route 134 120m" /> | <img src="docs/images/fenix8_en_ariake_jct.jpg" width="360" alt="Fenix 8 EN Ariake JCT 120m" /> |
 
-### Local Browser UI (`server/server.py`)
+### Local Browser UI (`python server/server.py --en`)
 
-![GSI Vector to Garmin .img Browser UI (Kamikochi / Northern Alps)](docs/images/web_ui_kamikochi.jpg)
-*Interactive slippy map covering all 4,434 official 1:25,000 topographic map sheets of Japan (with Japanese / English language toggle in the header)*
+![GSI Vector to Garmin .img English Browser UI (Kamikochi / Northern Alps)](docs/images/web_ui_kamikochi_en.jpg)
+*Interactive English UI with official GSI English basemap tiles and bilingual 1:25,000 sheet labels (`Kamikochi / 上高地`, `Hotakadake / 穂高岳`, `Yarigatake / 槍ヶ岳`, etc.)*
 
 ---
 
@@ -57,25 +57,25 @@ python tools/setup_mkgmap.py
 
 > Already have `mkgmap.jar`? Just set the environment variable `MKGMAP_JAR=/path/to/mkgmap.jar`.
 
-### 2. Launch the Local Browser UI (Recommended — No Japanese Needed!)
+### 2. Launch the Local Browser UI (Recommended — Full English UI!)
 
 ```bash
-python server/server.py
+python server/server.py --en
 ```
 
-Opens `http://127.0.0.1:8766/` in your browser (`--no-browser` to disable auto-open, `--port 8766` to change port).
+Opens `http://127.0.0.1:8766/?lang=en` directly in English mode (`--no-browser` to disable auto-open, `--port 8766` to change port; you can also switch between Japanese and English anytime in the top-right header).
 
 #### What is a *Zukaku* (図郭 / 1:25,000 Map Sheet)?
 
 Japan's official 1:25,000 topographic maps divide the entire country into a neat rectangular grid of **4,434 sheets** (*zukaku*), each covering roughly **10 km × 11 km** (5′ latitude × 7.5′ longitude). You do **not** need to know any Japanese names or sheet codes—just pan and zoom the interactive map to your destination and click the rectangles covering your hike!
 
-#### Quick Browser UI Walkthrough (Japanese Button Guide)
+#### Quick Browser UI Walkthrough (Full English UI + GSI English Basemap!)
 
-1. **Set Map Language to English**: In the top-right header, change **`🌐 地図言語:`** to **`English / Romaji (CP1252)`**.
-2. **Locate Your Area**: In the **`🗺️ 地図から選択`** (Map) tab, pan/zoom to where you are hiking or traveling (regional jump buttons across the top jump to Hokkaido, Kanto/Tokyo, Chubu/Alps, Kansai/Kyoto, Kyushu, Okinawa, etc.).
-3. **Single Sheet (~10 × 11 km)**: Click any grid rectangle on the map, then click **`⚡ この図郭の .img を生成`** (Generate `.img`) in the right sidebar.
-4. **Multi-Sheet Bundle (e.g. a full mountain range)**: Hold **Shift + Click** (or check **`クリックで複数選択`**) to select multiple adjacent rectangles, then click **`📦 N 図郭を 1本の .img に結合生成`** (Bundle into 1 `.img`).
-5. **Download & Copy**: Click **`⬇ ダウンロード`** (Download) or **`📂 出力フォルダを開く`** (Open `output/img/`) and copy the generated `*_en.img` file to `/Garmin/` on your watch.
+1. **Switch to English Mode**: Select **`English / Romaji (CP1252)`** in the top-right dropdown (or open `http://127.0.0.1:8766/?lang=en` directly). The entire UI, all 4,434 sheet labels, and the background map tiles automatically switch to **GSI's official English map (`english` tiles)**!
+2. **Locate Your Area**: In the **🗺️ Select on Map** tab, pan/zoom to where you are hiking or traveling (use the regional jump buttons across the top: Hokkaido, Kanto, Chubu/Alps, Kansai, Kyushu, Okinawa, etc.).
+3. **Single Sheet (~10 × 11 km)**: Click any grid rectangle on the map, then click **⚡ Build .img (EN)** in the right sidebar.
+4. **Multi-Sheet Bundle (e.g. a full mountain range)**: Hold **Shift + Click** (or check **Click to multi-select**) to pick adjacent rectangles, then click **📦 Bundle N Sheets into 1 .img**.
+5. **Download & Copy**: Click **⬇ Download** or **📂 Open Output Folder** (`output/img/`) and copy the generated `*_en.img` file to `/Garmin/` on your watch.
 
 ### 3. Build Directly from the CLI (Popular Japan Destinations)
 
