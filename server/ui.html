@@ -371,7 +371,7 @@ async function refreshOverview() {
   const mkgPill = env.mkgmap_ok ? `<span class="pill ok">mkgmap OK</span>` : `<span class="pill err">mkgmap 未検出</span>`;
   document.getElementById('metaLine').innerHTML =
     `<span>全国 ${ov.total_regions} 区分 / ${ov.total_zukaku.toLocaleString()} 図郭</span>` +
-    `<span class="pill">4層立体交差・CP${ov.code_page}</span>` +
+    `<span class="pill">6層2パス立体交差・CP${ov.code_page}</span>` +
     `<span class="pill">FID=${ov.family_id}</span>` +
     `<span class="pill">キャッシュ ${ov.cached_pbf_count} タイル</span>` +
     javaPill + mkgPill;
@@ -379,8 +379,10 @@ async function refreshOverview() {
   document.getElementById('tabSelCnt').textContent = ov.selected_count;
   document.getElementById('tabFileCnt').textContent = ov.output_file_count;
   document.getElementById('headerBundleBtn').textContent = `📦 複数図郭まとめ (${ov.selected_count})`;
-  document.getElementById('guideOutDir').textContent = ov.output_dir;
-  document.getElementById('footerOut').textContent = `出力先: ${ov.output_dir}`;
+  document.getElementById('guideOutDir').textContent = 'output/img/';
+  document.getElementById('guideOutDir').title = ov.output_dir;
+  document.getElementById('footerOut').textContent = '出力先: output/img/';
+  document.getElementById('footerOut').title = ov.output_dir;
   if (ov.copyright) document.getElementById('footerAttr').textContent = ov.copyright;
 
   // Progress banner
@@ -725,7 +727,7 @@ async function renderFiles() {
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
     <div>
       <div style="font-weight:700;font-size:15px;">📁 出力フォルダ内の .img ファイル（${files.length} 件）</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:2px;"><code>${esc(data.output_dir)}</code></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px;"><code title="${esc(data.output_dir)}">output/img/</code></div>
     </div>
     <button class="sm" onclick="openOutputDir()">📂 フォルダを開く</button>
   </div>`;

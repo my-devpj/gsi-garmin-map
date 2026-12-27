@@ -44,6 +44,40 @@ def alloc_extended_ids(start_high_byte: int, count: int) -> list[int]:
     return out
 
 
+# =============================================================================
+# Globally Deterministic Extended Point IDs for Numbered National Route Shields
+#   Blocks 0x115..0x12f (27 blocks * 32 subtypes = 864 slots, covers R1..R863).
+#   Every .img built anywhere in Japan assigns the EXACT SAME fixed Garmin Type ID
+#   to each national route number (e.g. R1 -> 0x11501, R158 -> 0x1191e), AND bakes
+#   all 459 existing Japan national routes (1..507, 4-color 2-bit XPM ~215 KB) into
+#   the shared FID=7781 TYP so installing multiple .img files simultaneously on
+#   Garmin Fenix 8 NEVER drops route shields due to shared-FID TYP selection!
+# =============================================================================
+ROUTE_SHIELD_START_BLOCK = 0x115
+ROUTE_SHIELD_MAX_NUM = 863
+_UNASSIGNED_JAPAN_ROUTES: frozenset[int] = frozenset(
+    set(range(59, 101)) | {109, 110, 111, 214, 215, 216}
+)
+ALL_JAPAN_NATIONAL_ROUTES: tuple[int, ...] = tuple(
+    n for n in range(1, 508) if n not in _UNASSIGNED_JAPAN_ROUTES
+)
+
+
+def route_num_garmin_type(route_num: int) -> int:
+    """Return the globally fixed Garmin Extended Point Type ID for National Route `route_num`."""
+    n = int(route_num)
+    if not (1 <= n <= ROUTE_SHIELD_MAX_NUM):
+        raise ValueError(f"Unsupported national route number {n}: must be 1..{ROUTE_SHIELD_MAX_NUM}")
+    block = ROUTE_SHIELD_START_BLOCK + (n // 32)
+    sub = n % 32
+    return _validate_garmin_type((block << 8) | sub)
+
+
+def route_num_cls_id(route_num: int) -> str:
+    """Return the deterministic `gsi_cls` tag value for National Route `route_num`."""
+    return f"rnum_{int(route_num)}"
+
+
 @dataclass(frozen=True)
 class PolygonSpec:
     cls_id: str
@@ -218,8 +252,7 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "canal_open", 0x27, 22, "人工水路（空間）",
-        day_fg="#FFFFFF", night_fg="#223044", width=2, border=1,
-        day_border="#646464", night_border="#6A94CC", pattern="solid",
+        day_fg="#646464", night_fg="#9AA6B8", width=2, pattern="solid",
     ),
     LineSpec(
         "canal_underground", 0x28, 23, "人工水路（地下）",
@@ -227,7 +260,7 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "searoute", 0x33, 20, "航路",
-        day_fg="#444444", night_fg="#99AACC", width=1, pattern="dash",
+        day_fg="#333333", night_fg="#99AACC", width=2, pattern="searoute",
     ),
     # --- Building outlines, Landform lines, Structure lines (Standard non-routable underlay types) ---
     LineSpec(
@@ -244,7 +277,7 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "structure_line", 0x31, 22, "構造物線（ダム・桟橋・水門等）",
-        day_fg="#646464", night_fg="#A0A6B0", width=2, pattern="solid",
+        day_fg="#646464", night_fg="#A0A6B0", width=1, pattern="solid",
     ),
     LineSpec(
         "structure_dash", 0x32, 23, "構造物破線（せき・透過水制等）",
@@ -279,78 +312,78 @@ LINE_SPECS: list[LineSpec] = [
     LineSpec(
         "road_exp_wide_lv2", 0x10500, 18, "高速道路・上層高架（広）",
         day_fg="#5AD700", night_fg="#40A800", width=6, border=1,
-        day_border="#505050", night_border="#183800", pattern="solid_open",
+        day_border="#404040", night_border="#2A5810", pattern="solid_open",
     ),
     LineSpec(
         "road_exp_mid_lv2", 0x10501, 18, "高速道路・上層高架（中）",
         day_fg="#5AD700", night_fg="#40A800", width=4, border=1,
-        day_border="#505050", night_border="#183800", pattern="solid_open",
+        day_border="#404040", night_border="#2A5810", pattern="solid_open",
     ),
     LineSpec(
         "road_exp_narrow_lv2", 0x10502, 20, "高速道路・上層高架（狭）",
         day_fg="#64C373", night_fg="#3C944A", width=3, border=1,
-        day_border="#505050", night_border="#183800", pattern="solid_open",
+        day_border="#404040", night_border="#2A5810", pattern="solid_open",
     ),
     # Bridges & Viaducts (ftCode=2703 or lvOrder >= 1) — strictly ABOVE all ground roads (0x106xx)!
     LineSpec(
         "road_exp_wide_br", 0x10503, 18, "高速道路・高架（広）",
         day_fg="#5AD700", night_fg="#40A800", width=6, border=1,
-        day_border="#505050", night_border="#183800", pattern="solid_open",
+        day_border="#404040", night_border="#2A5810", pattern="solid_open",
     ),
     LineSpec(
         "road_exp_mid_br", 0x10504, 18, "高速道路・高架（中）",
         day_fg="#5AD700", night_fg="#40A800", width=4, border=1,
-        day_border="#505050", night_border="#183800", pattern="solid_open",
+        day_border="#404040", night_border="#2A5810", pattern="solid_open",
     ),
     LineSpec(
         "road_exp_narrow_br", 0x10505, 20, "高速道路・高架（狭）",
         day_fg="#64C373", night_fg="#3C944A", width=3, border=1,
-        day_border="#505050", night_border="#183800", pattern="solid_open",
+        day_border="#404040", night_border="#2A5810", pattern="solid_open",
     ),
     LineSpec(
         "road_nat_wide_br", 0x10506, 18, "国道・橋（広）",
         day_fg="#FF7A7A", night_fg="#D65858", width=6, border=1,
-        day_border="#555555", night_border="#482020", pattern="solid_open",
+        day_border="#444444", night_border="#703838", pattern="solid_open",
     ),
     LineSpec(
         "road_nat_mid_br", 0x10507, 18, "国道・橋（中）",
         day_fg="#FF7A7A", night_fg="#D65858", width=4, border=1,
-        day_border="#555555", night_border="#482020", pattern="solid_open",
+        day_border="#444444", night_border="#703838", pattern="solid_open",
     ),
     LineSpec(
         "road_nat_narrow_br", 0x10508, 20, "国道・橋（狭）",
         day_fg="#EB7A7A", night_fg="#C25050", width=3, border=1,
-        day_border="#555555", night_border="#482020", pattern="solid_open",
+        day_border="#444444", night_border="#703838", pattern="solid_open",
     ),
     LineSpec(
         "road_pref_wide_br", 0x10509, 20, "都道府県道・橋（広）",
         day_fg="#FFE800", night_fg="#C9B000", width=5, border=1,
-        day_border="#606060", night_border="#4A4200", pattern="solid_open",
+        day_border="#444444", night_border="#786A10", pattern="solid_open",
     ),
     LineSpec(
         "road_pref_mid_br", 0x1050A, 20, "都道府県道・橋（中）",
         day_fg="#FFFF00", night_fg="#C9B000", width=4, border=1,
-        day_border="#606060", night_border="#4A4200", pattern="solid_open",
+        day_border="#444444", night_border="#786A10", pattern="solid_open",
     ),
     LineSpec(
         "road_pref_narrow_br", 0x1050B, 22, "都道府県道・橋（狭）",
         day_fg="#FFFF00", night_fg="#B8A000", width=3, border=1,
-        day_border="#646464", night_border="#4A4200", pattern="solid_open",
+        day_border="#444444", night_border="#786A10", pattern="solid_open",
     ),
     LineSpec(
         "road_gen_wide_br", 0x1050C, 20, "一般道・橋（広）",
         day_fg="#FFFFFF", night_fg="#666C76", width=5, border=1,
-        day_border="#646464", night_border="#9AA2AE", pattern="solid_open",
+        day_border="#444444", night_border="#B8C0CC", pattern="solid_open",
     ),
     LineSpec(
         "road_gen_mid_br", 0x1050D, 22, "一般道・橋（中）",
         day_fg="#FFFFFF", night_fg="#585E68", width=3, border=1,
-        day_border="#646464", night_border="#8E96A2", pattern="solid_open",
+        day_border="#444444", night_border="#B0B8C4", pattern="solid_open",
     ),
     LineSpec(
         "road_gen_narrow_br", 0x1050E, 23, "一般道・橋（狭）",
         day_fg="#FFFFFF", night_fg="#4E545E", width=2, border=1,
-        day_border="#707070", night_border="#848C98", pattern="solid_open",
+        day_border="#444444", night_border="#A8B0BC", pattern="solid_open",
     ),
     # --- Railways (0x10510..0x1051a): Above ground roads (0x106xx), below road overpasses (0x10500..0e) ---
     LineSpec(
@@ -360,21 +393,21 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "rail_jr_double", 0x10511, 18, "鉄道（JR複線・新幹線）",
-        day_fg="#383838", night_fg="#FFFFFF", width=6, pattern="jr_double",
+        day_fg="#646464", night_fg="#FFFFFF", width=5, pattern="jr_double",
         day_border="#FFFFFF", night_border="#181C22",
     ),
     LineSpec(
         "rail_jr_single", 0x10512, 20, "鉄道（JR単線）",
-        day_fg="#404040", night_fg="#E0E6F0", width=5, pattern="jr_single",
+        day_fg="#646464", night_fg="#E0E6F0", width=5, pattern="jr_single",
         day_border="#FFFFFF", night_border="#181C22",
     ),
     LineSpec(
         "rail_private_double", 0x10513, 18, "鉄道（私鉄複線）",
-        day_fg="#404040", night_fg="#E4ECF8", width=7, pattern="private_double",
+        day_fg="#606060", night_fg="#E4ECF8", width=7, pattern="private_double",
     ),
     LineSpec(
         "rail_private_single", 0x10514, 20, "鉄道（私鉄単線）",
-        day_fg="#484848", night_fg="#D0D8E4", width=7, pattern="private_single",
+        day_fg="#606060", night_fg="#D0D8E4", width=7, pattern="private_single",
     ),
     LineSpec(
         "rail_special", 0x10515, 20, "特殊鉄道（モノレール・ケーブルカー）",
@@ -398,17 +431,21 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "rail_tunnel", 0x1051A, 20, "鉄道（トンネル・地下）",
-        day_fg="#646464", night_fg="#9098A4", width=3, pattern="dash",
+        day_fg="#C8A03C", night_fg="#D8B458", width=3, pattern="long_dash",
     ),
-    # --- Ground-level Roads (0x10600..0x10614): major (lower hex = top) -> minor (higher hex = bottom) ---
+    # --- Ground-level Roads (0x10600..0x10614): 2-pass Mapbox-style Casing (P27) + Borderless Fill (P28/P29) ---
+    # Bordered ground roads emit their gray outer casing into lv0_casing (P27, 0x10700..0x1070e) and their
+    # pure inner color fill into lv0 (P28) / lv0_major (P29) with border=0 so flat intersections (T-junctions,
+    # + crossings, width/color transitions) open cleanly with ZERO gray closing walls across the roadway!
+    # Note: road_exp_narrow (0x10602) remains bordered in lv_base (P26) so ground IC ramps stay below surface roads.
     LineSpec(
         "road_exp_wide", 0x10600, 18, "高速道路（広）",
-        day_fg="#5AD700", night_fg="#40A800", width=6, border=1,
+        day_fg="#5AD700", night_fg="#40A800", width=6, border=0,
         day_border="#505050", night_border="#183800", pattern="solid",
     ),
     LineSpec(
         "road_exp_mid", 0x10601, 18, "高速道路（中）",
-        day_fg="#5AD700", night_fg="#40A800", width=4, border=1,
+        day_fg="#5AD700", night_fg="#40A800", width=4, border=0,
         day_border="#505050", night_border="#183800", pattern="solid",
     ),
     LineSpec(
@@ -418,52 +455,52 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "road_nat_wide", 0x10604, 18, "国道（広）",
-        day_fg="#FF7A7A", night_fg="#D65858", width=6, border=1,
+        day_fg="#FF7A7A", night_fg="#D65858", width=6, border=0,
         day_border="#555555", night_border="#482020", pattern="solid",
     ),
     LineSpec(
         "road_nat_mid", 0x10605, 18, "国道（中）",
-        day_fg="#FF7A7A", night_fg="#D65858", width=4, border=1,
+        day_fg="#FF7A7A", night_fg="#D65858", width=4, border=0,
         day_border="#555555", night_border="#482020", pattern="solid",
     ),
     LineSpec(
         "road_nat_narrow", 0x10606, 20, "国道（狭）",
-        day_fg="#EB7A7A", night_fg="#C25050", width=3, border=1,
+        day_fg="#EB7A7A", night_fg="#C25050", width=3, border=0,
         day_border="#555555", night_border="#482020", pattern="solid",
     ),
     LineSpec(
         "road_pref_wide", 0x10608, 20, "都道府県道（広）",
-        day_fg="#FFE800", night_fg="#C9B000", width=5, border=1,
+        day_fg="#FFE800", night_fg="#C9B000", width=5, border=0,
         day_border="#606060", night_border="#4A4200", pattern="solid",
     ),
     LineSpec(
         "road_pref_mid", 0x10609, 20, "都道府県道（中）",
-        day_fg="#FFFF00", night_fg="#C9B000", width=4, border=1,
+        day_fg="#FFFF00", night_fg="#C9B000", width=4, border=0,
         day_border="#606060", night_border="#4A4200", pattern="solid",
     ),
     LineSpec(
         "road_pref_narrow", 0x1060A, 22, "都道府県道（狭）",
-        day_fg="#FFFF00", night_fg="#B8A000", width=3, border=1,
+        day_fg="#FFFF00", night_fg="#B8A000", width=3, border=0,
         day_border="#646464", night_border="#4A4200", pattern="solid",
     ),
     LineSpec(
         "road_gen_wide", 0x1060C, 20, "一般道（広）",
-        day_fg="#FFFFFF", night_fg="#666C76", width=5, border=1,
+        day_fg="#FFFFFF", night_fg="#666C76", width=5, border=0,
         day_border="#646464", night_border="#9AA2AE", pattern="solid",
     ),
     LineSpec(
         "road_gen_mid", 0x1060D, 22, "一般道（中）",
-        day_fg="#FFFFFF", night_fg="#585E68", width=3, border=1,
+        day_fg="#FFFFFF", night_fg="#585E68", width=3, border=0,
         day_border="#646464", night_border="#8E96A2", pattern="solid",
     ),
     LineSpec(
         "road_gen_narrow", 0x1060E, 23, "一般道（狭）",
-        day_fg="#FFFFFF", night_fg="#4E545E", width=2, border=1,
+        day_fg="#FFFFFF", night_fg="#4E545E", width=2, border=0,
         day_border="#707070", night_border="#848C98", pattern="solid",
     ),
     LineSpec(
         "road_alley", 0x10610, 24, "細街路（幅員3m未満）",
-        day_fg="#6E6E6E", night_fg="#88909C", width=1, pattern="solid",
+        day_fg="#9E9E9E", night_fg="#88909C", width=1, pattern="solid",
     ),
     LineSpec(
         "road_stairs", 0x10611, 24, "石段・階段",
@@ -471,11 +508,12 @@ LINE_SPECS: list[LineSpec] = [
     ),
     LineSpec(
         "road_trail", 0x10612, 22, "徒歩道・登山道",
-        day_fg="#505050", night_fg="#D8C090", width=2, pattern="dash",
+        day_fg="#646464", night_fg="#D8C090", width=2, pattern="trail",
     ),
     LineSpec(
         "road_garden", 0x10613, 24, "庭園路",
-        day_fg="#787878", night_fg="#9EA6B0", width=1, pattern="dash",
+        day_fg="#646464", night_fg="#9EA6B0", width=3, pattern="garden",
+        day_border="#FFFFFF", night_border="#242933",
     ),
     LineSpec(
         "road_construction", 0x10614, 22, "建設中道路",
@@ -506,8 +544,8 @@ LINE_SPECS: list[LineSpec] = [
     ),
     # --- Auxiliary Landform Lines (Extended low-priority slots 0x10619..0x1061c, in lv_base) ---
     LineSpec(
-        "landform_rock", 0x10619, 23, "岩・雨裂・凹地",
-        day_fg="#C8A03C", night_fg="#B8943E", width=2, pattern="solid",
+        "landform_rock", 0x10619, 23, "岩・雨裂・凹地・隠顕岩",
+        day_fg="#C8A03C", night_fg="#B8943E", width=1, pattern="solid",
     ),
     LineSpec(
         "landform_water_line", 0x1061A, 23, "湖底急斜面・水部凹地",
@@ -521,7 +559,42 @@ LINE_SPECS: list[LineSpec] = [
         "landform_water_dash", 0x1061C, 23, "干潟界・枯れ川水涯線",
         day_fg="#145AFF", night_fg="#4E8EFF", width=2, pattern="dash",
     ),
+    LineSpec(
+        "structure_weir", 0x1061D, 22, "せき（堰堤）",
+        day_fg="#646464", night_fg="#A0A6B0", width=3, pattern="weir",
+    ),
+    LineSpec(
+        "road_pref_trail", 0x1061E, 21, "都道府県道・徒歩道（登山道等）",
+        day_fg="#646464", night_fg="#D8C860", width=3, pattern="trail_colored",
+        day_border="#FFFF00", night_border="#584C00",
+    ),
+    LineSpec(
+        "road_nat_trail", 0x1061F, 21, "国道・徒歩道（階段国道等）",
+        day_fg="#646464", night_fg="#E09090", width=3, pattern="trail_colored",
+        day_border="#EB8278", night_border="#5A2828",
+    ),
+    # --- 2-Pass Ground Road Outer Casings (0x10700..0x1070e, emitted in lv0_casing priority=27) ---
+    # Exact width = scaled_fill_width + 2*scaled_border_width (border=0), drawn cleanly BELOW P28/P29 fills.
+    LineSpec("road_exp_wide_casing", 0x10700, 18, "高速道路・外枠（広）", day_fg="#505050", night_fg="#183800", width=6, border=1, pattern="casing"),
+    LineSpec("road_exp_mid_casing", 0x10701, 18, "高速道路・外枠（中）", day_fg="#505050", night_fg="#183800", width=4, border=1, pattern="casing"),
+    LineSpec("road_nat_wide_casing", 0x10704, 18, "国道・外枠（広）", day_fg="#555555", night_fg="#482020", width=6, border=1, pattern="casing"),
+    LineSpec("road_nat_mid_casing", 0x10705, 18, "国道・外枠（中）", day_fg="#555555", night_fg="#482020", width=4, border=1, pattern="casing"),
+    LineSpec("road_nat_narrow_casing", 0x10706, 20, "国道・外枠（狭）", day_fg="#555555", night_fg="#482020", width=3, border=1, pattern="casing"),
+    LineSpec("road_pref_wide_casing", 0x10708, 20, "都道府県道・外枠（広）", day_fg="#606060", night_fg="#4A4200", width=5, border=1, pattern="casing"),
+    LineSpec("road_pref_mid_casing", 0x10709, 20, "都道府県道・外枠（中）", day_fg="#606060", night_fg="#4A4200", width=4, border=1, pattern="casing"),
+    LineSpec("road_pref_narrow_casing", 0x1070A, 22, "都道府県道・外枠（狭）", day_fg="#646464", night_fg="#4A4200", width=3, border=1, pattern="casing"),
+    LineSpec("road_gen_wide_casing", 0x1070C, 20, "一般道・外枠（広）", day_fg="#646464", night_fg="#9AA2AE", width=5, border=1, pattern="casing"),
+    LineSpec("road_gen_mid_casing", 0x1070D, 22, "一般道・外枠（中）", day_fg="#646464", night_fg="#8E96A2", width=3, border=1, pattern="casing"),
+    LineSpec("road_gen_narrow_casing", 0x1070E, 23, "一般道・外枠（狭）", day_fg="#707070", night_fg="#848C98", width=2, border=1, pattern="casing"),
 ]
+
+# Ground road classes that use 2-pass Casing (P27, 0x107xx) + Borderless Fill (P28/P29, 0x106xx)
+CASING_ROAD_CLASSES: frozenset[str] = frozenset({
+    "road_exp_wide", "road_exp_mid",
+    "road_nat_wide", "road_nat_mid", "road_nat_narrow",
+    "road_pref_wide", "road_pref_mid", "road_pref_narrow",
+    "road_gen_wide", "road_gen_mid", "road_gen_narrow",
+})
 
 
 # =============================================================================
@@ -556,7 +629,8 @@ _HIGH_PRIO_SPRITES = {
 }
 _VEG_SPRITES = {
     "広葉樹林", "広葉樹林-20", "針葉樹林", "竹林", "ハイマツ地", "ヤシ科樹林", "ヤシ科樹林-20",
-    "田", "畑", "果樹園", "果樹園-20", "桑畑", "茶畑", "その他の樹木畑", "荒地", "湿地", "植生界",
+    "田", "田-20", "畑", "果樹園", "果樹園-20", "桑畑", "茶畑", "その他の樹木畑", "荒地", "湿地", "植生界",
+    "砂礫地（領域が不明瞭な場合）-20", "雨裂（下部）-20",
 }
 
 
@@ -701,12 +775,22 @@ class MasterRegistry:
             return "landform_rock"
 
         if sl == "structurel":
+            # Classify by official GSI ftCode first so std3.json's unguarded 透過水制
+            # rule (missing ftCode filter for orgGILvl=25000) never turns dams/piers/floodgates
+            # into single dashed lines!
+            ft = props.get("ftCode", 0)
+            if ft == 8202:
+                return "structure_powerline"
+            if ft == 5514:
+                return "structure_weir"
+            if ft == 5551:
+                return "structure_dash"
             for r in matched_rules:
                 t = r["title"]
                 if "送電線" in t:
                     return "structure_powerline"
-                if r["draw"].get("line-dasharray"):
-                    return "structure_dash"
+                if "せき" in t:
+                    return "structure_weir"
             return "structure_line"
 
         if sl == "boundary":
@@ -773,6 +857,10 @@ class MasterRegistry:
         if "庭園路" in all_titles or ft in (2711, 2712, 2713, 2714):
             return "road_garden"
         if "徒歩道" in all_titles or ft in (2721, 2722, 2723, 2724):
+            if rd_ctg == 0 or "国道" in all_titles:
+                return "road_nat_trail"
+            if rd_ctg == 1 or "都道府県道" in all_titles:
+                return "road_pref_trail"
             return "road_trail"
 
         is_tunnel = ("トンネル" in all_titles) or (ft == 2704)
@@ -815,9 +903,9 @@ class MasterRegistry:
         is_bridge = (ft == 2703) or (lv_order >= 1)
 
         if road_class in ("exp", "nat", "pref"):
-            if rnk >= 3 or max_w >= 5.0:
+            if rnk in (3, 4) or (rnk not in (0, 1, 2, 5) and max_w >= 5.0):
                 tier = "wide"
-            elif rnk == 2 or max_w >= 2.5:
+            elif rnk == 2 or (rnk not in (0, 1, 5) and max_w >= 2.5):
                 tier = "mid"
             else:
                 tier = "narrow"
@@ -827,14 +915,14 @@ class MasterRegistry:
                 return f"road_{road_class}_{tier}_br"
             return f"road_{road_class}_{tier}"
 
-        # General / municipal road
-        if rnk >= 3 or max_w >= 4.0:
+        # General / municipal road (official GSI rnkWidth: 0/5=<3m, 1=3-5.5m, 2=5.5-13m, 3/4>=13m)
+        if rnk in (3, 4) or (rnk not in (0, 1, 2, 5) and max_w >= 4.0):
             return "road_gen_wide_br" if is_bridge else "road_gen_wide"
-        if rnk == 2 or max_w >= 2.5:
+        if rnk == 2 or (rnk not in (0, 1, 5) and max_w >= 2.5):
             return "road_gen_mid_br" if is_bridge else "road_gen_mid"
-        if rnk == 1 or max_w >= 1.5:
+        if rnk == 1 or (rnk not in (0, 5) and max_w >= 1.8):
             return "road_gen_narrow_br" if is_bridge else "road_gen_narrow"
-        return "road_gen_narrow_br" if is_bridge else "road_alley"
+        return "road_alley"
 
     def classify_label(self, props: dict[str, Any], matched_rules: list[dict[str, Any]]) -> str | None:
         # Strictly obey std3.json visibility at STYLE_EVAL_ZOOM (ZL15 -> covers ZL14-16).

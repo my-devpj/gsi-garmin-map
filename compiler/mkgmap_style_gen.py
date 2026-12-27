@@ -8,12 +8,17 @@ to the exact Garmin Type ID and appearance resolution.
 from __future__ import annotations
 
 import pathlib
+from typing import Iterable
 
 from .config import MKGMAP_LEVELS
-from .type_registry import MasterRegistry
+from .type_registry import MasterRegistry, route_num_cls_id, route_num_garmin_type
 
 
-def generate_mkgmap_style(registry: MasterRegistry, style_dir: pathlib.Path) -> pathlib.Path:
+def generate_mkgmap_style(
+    registry: MasterRegistry,
+    style_dir: pathlib.Path,
+    route_numbers: Iterable[int] = (),
+) -> pathlib.Path:
     """Write version, info, options, polygons, lines, points into `style_dir`."""
     style_dir.mkdir(parents=True, exist_ok=True)
 
@@ -62,6 +67,10 @@ def generate_mkgmap_style(registry: MasterRegistry, style_dir: pathlib.Path) -> 
     for lb in registry.labels:
         point_lines.append(
             f"gsi_cls={lb.cls_id} {{ name '${{name}}' }} [0x{lb.garmin_type:x} resolution {lb.resolution}]"
+        )
+    for rnum in sorted({int(n) for n in route_numbers}):
+        point_lines.append(
+            f"gsi_cls={route_num_cls_id(rnum)} {{ name '${{name}}' }} [0x{route_num_garmin_type(rnum):x} resolution 21]"
         )
     (style_dir / "points").write_text("\n".join(point_lines) + "\n", encoding="utf-8")
 

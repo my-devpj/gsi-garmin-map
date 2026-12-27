@@ -31,6 +31,28 @@ class RGBAImage:
             self.pixels[idx + 3],
         )
 
+    def set_rgba(self, x: int, y: int, r: int, g: int, b: int, a: int) -> None:
+        if 0 <= x < self.width and 0 <= y < self.height:
+            idx = (y * self.width + x) * 4
+            self.pixels[idx] = max(0, min(255, r))
+            self.pixels[idx + 1] = max(0, min(255, g))
+            self.pixels[idx + 2] = max(0, min(255, b))
+            self.pixels[idx + 3] = max(0, min(255, a))
+
+    def copy(self) -> "RGBAImage":
+        return RGBAImage(self.width, self.height, bytearray(self.pixels))
+
+    def to_night_colors(self) -> "RGBAImage":
+        """Return a copy with non-transparent pixels converted via `_invert_for_night`."""
+        out = self.copy()
+        for y in range(out.height):
+            for x in range(out.width):
+                r, g, b, a = out.get_rgba(x, y)
+                if a >= 24:
+                    nr, ng, nb = _invert_for_night(r, g, b)
+                    out.set_rgba(x, y, nr, ng, nb, a)
+        return out
+
     def crop(self, x: int, y: int, w: int, h: int) -> "RGBAImage":
         x0 = max(0, min(self.width, x))
         y0 = max(0, min(self.height, y))

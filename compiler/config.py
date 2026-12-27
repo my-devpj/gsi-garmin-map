@@ -34,14 +34,18 @@ CODE_PAGE = 932  # Shift_JIS (CP932): preserves uppercase ＰＡ/ＪＣＴ on Fe
 COPYRIGHT_MSG = "出典:国土地理院(地理院地図Vectorを加工)"
 
 # Base 8-digit mapname offsets per vertical layer (4,434 unique non-colliding IDs each)
-MAPNAME_BASE_BG = 70000001    # lv_base (opaque terrain, water, buildings, contours, tunnels)
-MAPNAME_BASE = 73000001       # lv0 (transparent ground surface roads/railways + POIs/labels)
-MAPNAME_BASE_LV1 = 71000001   # lv1 (transparent lvOrder==1 bridge/overpass layer)
-MAPNAME_BASE_LV2 = 72000001   # lv2 (transparent lvOrder>=2 upper-deck JCT layer)
+MAPNAME_BASE_BG = 70000001      # lv_base (-1): opaque terrain, water, buildings, contours, tunnels
+MAPNAME_BASE_CASING = 75000001  # lv0_casing (5): transparent 2-pass ground road outer casings + alleys
+MAPNAME_BASE = 73000001         # lv0 (0): transparent ground local road fills/trails + POIs/labels
+MAPNAME_BASE_MAJOR = 74000001   # lv0_major (10): transparent ground arterial road fills & ground railways
+MAPNAME_BASE_LV1 = 71000001     # lv1 (1): transparent lvOrder==1 bridge/overpass layer
+MAPNAME_BASE_LV2 = 72000001     # lv2 (2): transparent lvOrder>=2 upper-deck JCT layer
 
 # Valid Garmin TRE draw-priority range is 0..31 (Garmin preloaded maps are ~24..25)
-DRAW_PRIORITY_BASE = 27
+DRAW_PRIORITY_BASE = 26
+DRAW_PRIORITY_CASING = 27
 DRAW_PRIORITY_LV0 = 28
+DRAW_PRIORITY_MAJOR = 29
 DRAW_PRIORITY_LV1 = 30
 DRAW_PRIORITY_LV2 = 31
 

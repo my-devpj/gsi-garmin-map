@@ -16,22 +16,26 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .config import (
     CODE_PAGE,
     COPYRIGHT_MSG,
     DRAW_PRIORITY_BASE,
+    DRAW_PRIORITY_CASING,
     DRAW_PRIORITY_LV0,
     DRAW_PRIORITY_LV1,
     DRAW_PRIORITY_LV2,
+    DRAW_PRIORITY_MAJOR,
     FAMILY_ID,
     FAMILY_NAME,
     FENIX8_AMOLED_PROFILE,
     MAPNAME_BASE,
     MAPNAME_BASE_BG,
+    MAPNAME_BASE_CASING,
     MAPNAME_BASE_LV1,
     MAPNAME_BASE_LV2,
+    MAPNAME_BASE_MAJOR,
     OUTPUT_IMG_DIR,
     PREVIEW_FAMILY_ID_BASE,
     PRODUCT_ID,
@@ -58,11 +62,13 @@ def load_zukaku_catalog() -> list[dict[str, Any]]:
     global _ZUKAKU_CACHE
     if _ZUKAKU_CACHE is None:
         items: list[dict[str, Any]] = json.loads(ZUKAKU_JAPAN_PATH.read_text(encoding="utf-8"))
-        # Assign deterministic non-colliding 8-digit Garmin mapnames (base/lv0/lv1/lv2) & Romaji .img filename
+        # Assign deterministic non-colliding 8-digit Garmin mapnames (base/lv0/major/lv1/lv2) & Romaji .img filename
         seen_stems: dict[str, int] = {}
         for idx, z in enumerate(items):
             z["garmin_mapname_base"] = str(MAPNAME_BASE_BG + idx)
+            z["garmin_mapname_casing"] = str(MAPNAME_BASE_CASING + idx)
             z["garmin_mapname"] = str(MAPNAME_BASE + idx)
+            z["garmin_mapname_major"] = str(MAPNAME_BASE_MAJOR + idx)
             z["garmin_mapname_lv1"] = str(MAPNAME_BASE_LV1 + idx)
             z["garmin_mapname_lv2"] = str(MAPNAME_BASE_LV2 + idx)
             stem = zukaku_img_stem(z)
@@ -119,11 +125,20 @@ def prepare_shared_mkgmap_assets(
     registry: MasterRegistry,
     profile: RenderProfile = FENIX8_AMOLED_PROFILE,
     family_id: int = FAMILY_ID,
+    route_numbers: Iterable[int] = (),
+    asset_dir: pathlib.Path | None = None,
 ) -> tuple[pathlib.Path, pathlib.Path]:
-    """Generate/refresh the shared 1-to-1 mkgmap style directory and TYP .txt file."""
-    style_dir = generate_mkgmap_style(registry, WORK_DIR / "style")
+    """Generate/refresh the 1-to-1 mkgmap style directory and TYP .txt file."""
+    base_dir = WORK_DIR if asset_dir is None else asset_dir
+    style_dir = generate_mkgmap_style(registry, base_dir / "style", route_numbers=route_numbers)
     typ_name = f"gsi_std_{profile.name}_fid{family_id}.txt" if family_id != FAMILY_ID else f"gsi_std_{profile.name}.txt"
-    typ_txt = generate_typ_txt(registry, WORK_DIR / typ_name, profile=profile, family_id=family_id)
+    typ_txt = generate_typ_txt(
+        registry,
+        base_dir / typ_name,
+        profile=profile,
+        family_id=family_id,
+        route_numbers=route_numbers,
+    )
     return style_dir, typ_txt
 
 
@@ -137,23 +152,22 @@ def _run_mkgmap(args: list[str], cwd: pathlib.Path) -> None:
         )
 
 
-def _compile_zukaku_subtiles(
+def _compile_osm_layers_to_subtiles(
     zukaku: dict[str, Any],
+    osm_files: dict[int, pathlib.Path],
     job_dir: pathlib.Path,
     style_dir: pathlib.Path,
-    registry: MasterRegistry,
-    engine: Any,
-    fetch_missing: bool,
     family_id: int = FAMILY_ID,
     family_name: str = FAMILY_NAME,
     series_name: str = SERIES_NAME,
     preview_tag: str | None = None,
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
-) -> tuple[list[pathlib.Path], dict[str, Any]]:
-    """Emit lv_base/lv0/lv1/lv2 OSM layers and compile each into an individual Garmin tile .img.
+) -> list[pathlib.Path]:
+    """Compile emitted 5-layer OSM XML files into individual Garmin tile .img files.
 
     - lv_base (draw-priority=27, opaque): background, polygons, contours, rivers, cliffs, boundaries, tunnels
-    - lv0 (draw-priority=28, transparent): ground surface roads/railways (lvOrder<=0) + POIs/labels
+    - lv0 (draw-priority=28, transparent): ground local roads/trails (lvOrder<=0) + POIs/labels
+    - lv0_major (draw-priority=29, transparent): ground arterial roads (pref/nat/exp) & ground railways
     - lv1 (draw-priority=30, transparent): lvOrder==1 bridges & overpasses
     - lv2 (draw-priority=31, transparent): lvOrder>=2 upper-deck JCT viaducts
     """
@@ -163,14 +177,11 @@ def _compile_zukaku_subtiles(
     tag_suffix = f"_{preview_tag}" if preview_tag else ""
     desc_base = f"GSI {img_stem}{tag_suffix}"
 
-    osm_stats = emit_zukaku_osm_layers(
-        zukaku, job_dir, registry=registry, engine=engine, fetch_missing=fetch_missing, progress_cb=progress_cb
-    )
-    osm_files: dict[int, pathlib.Path] = osm_stats.pop("osm_files")
-
     layer_defs = [
         (-1, str(zukaku.get("garmin_mapname_base") or MAPNAME_BASE_BG), DRAW_PRIORITY_BASE, False, f"{desc_base} BG", "地形・建物・トンネル層"),
-        (0, str(zukaku.get("garmin_mapname") or MAPNAME_BASE), DRAW_PRIORITY_LV0, True, desc_base, "地上道路・鉄道・ラベル層"),
+        (5, str(zukaku.get("garmin_mapname_casing") or MAPNAME_BASE_CASING), DRAW_PRIORITY_CASING, True, f"{desc_base} C0", "地上道路外枠層 (casing)"),
+        (0, str(zukaku.get("garmin_mapname") or MAPNAME_BASE), DRAW_PRIORITY_LV0, True, desc_base, "地上一般道・ラベル層"),
+        (10, str(zukaku.get("garmin_mapname_major") or MAPNAME_BASE_MAJOR), DRAW_PRIORITY_MAJOR, True, f"{desc_base} M0", "幹線道路・鉄道層"),
         (1, str(zukaku.get("garmin_mapname_lv1") or MAPNAME_BASE_LV1), DRAW_PRIORITY_LV1, True, f"{desc_base} L1", "高架・跨道橋層 (lv1)"),
         (2, str(zukaku.get("garmin_mapname_lv2") or MAPNAME_BASE_LV2), DRAW_PRIORITY_LV2, True, f"{desc_base} L2", "多層JCT上層 (lv2)"),
     ]
@@ -201,10 +212,15 @@ def _compile_zukaku_subtiles(
             f"--copyright-message={COPYRIGHT_MSG}",
             f"--mapname={mapname}",
             f"--draw-priority={prio}",
-            "--allow-reverse-merge",
             "--order-by-decreasing-area",
             "--keep-going",
         ]
+        if lv in (5, 0, 10):
+            # Merge opposite-oriented ground road segments cleanly across intersections on casing/lv0/lv0_major
+            # (all styles here are symmetric; prevents closed border caps at T-junctions).
+            # Omit on lv_base (preserves directional XPMs: weir/tick_bank/cliff) and on lv1/lv2
+            # (prevents 180-deg folded hairpin caps on MVT tile-buffer bridge duplicates).
+            cmd_args.append("--allow-reverse-merge")
         if is_transparent:
             cmd_args.append("--transparent")
         cmd_args.append(str(osm_path))
@@ -216,7 +232,7 @@ def _compile_zukaku_subtiles(
 
     if not built_tile_imgs:
         raise RuntimeError(f"mkgmap produced no tile .img files for {zid}")
-    return built_tile_imgs, osm_stats
+    return built_tile_imgs
 
 
 def build_zukaku_img(
@@ -227,10 +243,10 @@ def build_zukaku_img(
     preview: str | None = None,
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Build a standalone single-file Garmin .img containing lv_base+lv0+lv1+lv2 stacked layers."""
+    """Build a standalone single-file Garmin .img containing 5 stacked vertical layers."""
     t0 = time.perf_counter()
     if progress_cb:
-        progress_cb({"stage": "init", "message": "スタイル・TYP 定義を準備中...", "percent": 2})
+        progress_cb({"stage": "init", "message": "PBF タイル取得・OSM 変換を準備中...", "percent": 2})
     registry = get_registry()
     engine = get_style_engine()
 
@@ -243,20 +259,28 @@ def build_zukaku_img(
     ser_name = f"{SERIES_NAME} {preview_tag}" if preview_tag else SERIES_NAME
     img_filename = f"{img_stem}_{preview_tag}.img" if preview_tag else str(zukaku.get("img_filename") or f"{img_stem}.img")
 
-    style_dir, typ_txt = prepare_shared_mkgmap_assets(registry, profile=profile, family_id=fid)
-
     job_dir = WORK_DIR / "jobs" / zid
     if job_dir.exists():
         shutil.rmtree(job_dir, ignore_errors=True)
     job_dir.mkdir(parents=True, exist_ok=True)
 
-    tile_imgs, osm_stats = _compile_zukaku_subtiles(
+    osm_stats = emit_zukaku_osm_layers(
+        zukaku, job_dir, registry=registry, engine=engine, fetch_missing=fetch_missing, progress_cb=progress_cb
+    )
+    osm_files: dict[int, pathlib.Path] = osm_stats.pop("osm_files")
+    route_numbers: list[int] = osm_stats.get("route_numbers", [])
+
+    if progress_cb:
+        progress_cb({"stage": "assets", "message": f"スタイル・TYP を生成中 (国道番号 {len(route_numbers)}種)...", "percent": 46})
+    style_dir, typ_txt = prepare_shared_mkgmap_assets(
+        registry, profile=profile, family_id=fid, route_numbers=route_numbers, asset_dir=job_dir
+    )
+
+    tile_imgs = _compile_osm_layers_to_subtiles(
         zukaku,
+        osm_files,
         job_dir,
         style_dir,
-        registry,
-        engine,
-        fetch_missing=fetch_missing,
         family_id=fid,
         family_name=fam_name,
         series_name=ser_name,
@@ -265,7 +289,7 @@ def build_zukaku_img(
     )
 
     if progress_cb:
-        progress_cb({"stage": "combine", "message": "4層サブタイル + TYP を単一 .img に統合中...", "percent": 90})
+        progress_cb({"stage": "combine", "message": "6層サブタイル + TYP を単一 .img に統合中...", "percent": 90})
 
     mkgmap_out = job_dir / "out"
     mkgmap_out.mkdir(parents=True, exist_ok=True)
@@ -329,7 +353,7 @@ def build_bundle_img(
     preview: str | None = None,
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Build multiple 1:25,000 zukaku sheets (with 4-layer stack) into ONE combined Garmin .img."""
+    """Build multiple 1:25,000 zukaku sheets (with 5-layer stack) into ONE combined Garmin .img."""
     if not zukaku_list:
         raise ValueError("zukaku_list must not be empty")
 
@@ -344,7 +368,6 @@ def build_bundle_img(
         output_path = output_path.parent / f"{base_stem}_{preview_tag}.img"
     fam_name = f"{FAMILY_NAME} {preview_tag}" if preview_tag else FAMILY_NAME
     ser_name = f"{SERIES_NAME} {preview_tag}" if preview_tag else SERIES_NAME
-    style_dir, typ_txt = prepare_shared_mkgmap_assets(registry, profile=profile, family_id=fid)
 
     job_dir = WORK_DIR / "jobs" / "_bundle"
     if job_dir.exists():
@@ -353,7 +376,9 @@ def build_bundle_img(
     mkgmap_out = job_dir / "out"
     mkgmap_out.mkdir(parents=True, exist_ok=True)
 
-    all_tile_imgs: list[pathlib.Path] = []
+    # Pass 1: Decode PBF & emit 5-layer OSM XML for every sheet, aggregating used national route numbers
+    sheet_jobs: list[tuple[dict[str, Any], pathlib.Path, dict[int, pathlib.Path]]] = []
+    all_route_numbers: set[int] = set()
     total_tiles = 0
     total_ways = 0
     total_pois = 0
@@ -362,34 +387,63 @@ def build_bundle_img(
         sub_dir = job_dir / z["id"]
         sub_dir.mkdir(parents=True, exist_ok=True)
 
-        def _sheet_cb(ev: dict[str, Any], _i: int = idx_s, _zn: str = z["name"]) -> None:
+        def _osm_cb(ev: dict[str, Any], _i: int = idx_s, _zn: str = z["name"]) -> None:
             if not progress_cb:
                 return
-            local_p = float(ev.get("percent", 0))
-            overall_p = int(4 + ((_i - 1) + local_p / 100.0) / n_sheets * 84)
+            local_p = min(44.0, float(ev.get("percent", 0))) / 44.0
+            overall_p = int(4 + ((_i - 1) + local_p) / n_sheets * 42)
             progress_cb({
-                "stage": ev.get("stage", "sheet"),
-                "message": f"[{_i}/{n_sheets} { _zn }] {ev.get('message', '')}",
-                "percent": min(88, overall_p),
+                "stage": ev.get("stage", "tiles"),
+                "message": f"[{_i}/{n_sheets} {_zn}] {ev.get('message', '')}",
+                "percent": min(46, overall_p),
             })
 
-        t_imgs, stats = _compile_zukaku_subtiles(
+        stats = emit_zukaku_osm_layers(
+            z, sub_dir, registry=registry, engine=engine, fetch_missing=fetch_missing, progress_cb=_osm_cb
+        )
+        osm_files: dict[int, pathlib.Path] = stats.pop("osm_files")
+        all_route_numbers.update(stats.get("route_numbers", []))
+        total_tiles += stats["tiles_total"]
+        total_ways += stats["ways"]
+        total_pois += stats["pois"]
+        sheet_jobs.append((z, sub_dir, osm_files))
+
+    if progress_cb:
+        progress_cb({
+            "stage": "assets",
+            "message": f"共通スタイル・TYP を生成中 (国道番号 {len(all_route_numbers)}種)...",
+            "percent": 47,
+        })
+    style_dir, typ_txt = prepare_shared_mkgmap_assets(
+        registry, profile=profile, family_id=fid, route_numbers=all_route_numbers, asset_dir=job_dir
+    )
+
+    # Pass 2: Compile 5-layer subtiles per sheet using shared style
+    all_tile_imgs: list[pathlib.Path] = []
+    for idx_s, (z, sub_dir, osm_files) in enumerate(sheet_jobs, start=1):
+        def _compile_cb(ev: dict[str, Any], _i: int = idx_s, _zn: str = z["name"]) -> None:
+            if not progress_cb:
+                return
+            local_p = max(0.0, min(1.0, (float(ev.get("percent", 48)) - 48.0) / 40.0))
+            overall_p = int(48 + ((_i - 1) + local_p) / n_sheets * 42)
+            progress_cb({
+                "stage": ev.get("stage", "mkgmap_layer"),
+                "message": f"[{_i}/{n_sheets} {_zn}] {ev.get('message', '')}",
+                "percent": min(90, overall_p),
+            })
+
+        t_imgs = _compile_osm_layers_to_subtiles(
             z,
+            osm_files,
             sub_dir,
             style_dir,
-            registry,
-            engine,
-            fetch_missing=fetch_missing,
             family_id=fid,
             family_name=fam_name,
             series_name=ser_name,
             preview_tag=preview_tag,
-            progress_cb=_sheet_cb,
+            progress_cb=_compile_cb,
         )
         all_tile_imgs.extend(t_imgs)
-        total_tiles += stats["tiles_total"]
-        total_ways += stats["ways"]
-        total_pois += stats["pois"]
 
     if progress_cb:
         progress_cb({"stage": "combine", "message": f"全 {n_sheets} 図郭を単一 .img に統合中...", "percent": 92})
@@ -438,6 +492,7 @@ def build_bundle_img(
         "tiles_total": total_tiles,
         "ways": total_ways,
         "pois": total_pois,
+        "route_numbers": sorted(all_route_numbers),
         "elapsed_sec": elapsed,
     }
 
@@ -514,7 +569,7 @@ def main() -> None:
 
     if args.bundle or len(resolved) > 1:
         out = args.out or (OUTPUT_IMG_DIR / "gsi_bundle.img")
-        res = build_bundle_img(resolved, out, fetch_missing=not args.offline)
+        res = build_bundle_img(resolved, out, fetch_missing=not args.offline, preview=args.preview)
     else:
         res = build_zukaku_img(resolved[0], args.out, fetch_missing=not args.offline, preview=args.preview)
 
