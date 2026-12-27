@@ -72,11 +72,18 @@ def _make_polygon_32x32(pattern: str) -> list[str]:
     return rows
 
 
-def _emit_polygon(spec: PolygonSpec) -> list[str]:
+def _typ_string_line(cls_id: str, label_ja: str, lang: str = "ja", custom_en: str | None = None) -> str:
+    if lang == "en":
+        en = custom_en or cls_id.replace("_", " ").title()
+        return f"String1=0x04,{en}"
+    return f"String1=0x00,{label_ja}"
+
+
+def _emit_polygon(spec: PolygonSpec, lang: str = "ja") -> list[str]:
     out = [
         "[_polygon]",
         f"Type=0x{spec.garmin_type:x}",
-        f"String1=0x00,{spec.label_ja}",
+        _typ_string_line(spec.cls_id, spec.label_ja, lang),
         "ExtendedLabels=Y",
         "FontStyle=NoLabel",
     ]
@@ -275,11 +282,11 @@ def _make_line_32xh(pattern: str, h: int) -> tuple[list[str], bool]:
     return ["#" * 32 for _ in range(h)], False
 
 
-def _emit_line(spec: LineSpec, profile: RenderProfile) -> list[str]:
+def _emit_line(spec: LineSpec, profile: RenderProfile, lang: str = "ja") -> list[str]:
     out = [
         "[_line]",
         f"Type=0x{spec.garmin_type:x}",
-        f"String1=0x00,{spec.label_ja}",
+        _typ_string_line(spec.cls_id, spec.label_ja, lang),
         "UseOrientation=Y",
         "ExtendedLabels=Y",
         f"FontStyle={spec.font_style}",
@@ -391,6 +398,7 @@ def _emit_sprite_point(
     sheet: RGBAImage,
     rect: dict[str, Any],
     profile: RenderProfile,
+    lang: str = "ja",
 ) -> list[str]:
     cropped = sheet.crop(int(rect["x"]), int(rect["y"]), int(rect["width"]), int(rect["height"]))
     is_veg = (spec.font_style == "NoLabel")
@@ -404,7 +412,7 @@ def _emit_sprite_point(
     out = [
         "[_point]",
         f"Type=0x{spec.garmin_type:x}",
-        f"String1=0x00,{spec.label_ja}",
+        _typ_string_line(spec.cls_id, spec.label_ja, lang),
         "ExtendedLabels=Y",
         f"FontStyle={spec.font_style}",
     ]
@@ -418,12 +426,12 @@ def _emit_sprite_point(
     return out
 
 
-def _emit_label_point(spec: LabelPointSpec) -> list[str]:
+def _emit_label_point(spec: LabelPointSpec, lang: str = "ja") -> list[str]:
     """Emit a pure text label POI using a 1x1 transparent icon + colored Garmin font."""
     return [
         "[_point]",
         f"Type=0x{spec.garmin_type:x}",
-        f"String1=0x00,{spec.label_ja}",
+        _typ_string_line(spec.cls_id, spec.label_ja, lang),
         "ExtendedLabels=Y",
         f"FontStyle={spec.font_style}",
         "CustomColor=DayAndNight",
@@ -496,6 +504,7 @@ def _prepare_route_shield_grid(
 def _emit_route_shield_point(
     route_num: int,
     base_grid: list[list[str]],
+    lang: str = "ja",
 ) -> list[str]:
     """Emit a compact 4-color 2-bit numbered blue onigiri POI with centered white digits."""
     gid = route_num_garmin_type(route_num)
@@ -524,7 +533,7 @@ def _emit_route_shield_point(
     out = [
         "[_point]",
         f"Type=0x{gid:x}",
-        f"String1=0x00,国道{route_num}号",
+        _typ_string_line(f"route_{route_num}", f"国道{route_num}号", lang, custom_en=f"Route {route_num}"),
         "ExtendedLabels=Y",
         "FontStyle=NoLabel",
         f'DayXpm="{w} {h} 4 1"',
@@ -557,6 +566,8 @@ def generate_typ_txt(
     sprite_png_path: pathlib.Path = SPRITE_PNG_PATH,
     sprite_json_path: pathlib.Path = SPRITE_JSON_PATH,
     family_id: int | None = None,
+    code_page: int | None = None,
+    lang: str = "ja",
     route_numbers: Iterable[int] = (),
     include_all_national_routes: bool = True,
 ) -> pathlib.Path:
@@ -564,16 +575,17 @@ def generate_typ_txt(
     sheet = load_png_rgba(sprite_png_path)
     sprite_map: dict[str, Any] = json.loads(sprite_json_path.read_text(encoding="utf-8"))
     fid = FAMILY_ID if family_id is None else int(family_id)
+    cp = CODE_PAGE if code_page is None else int(code_page)
 
     lines: list[str] = [
         "; -*- coding: utf-8 -*-",
-        f"; Auto-generated GSI Standard Map TYP for Garmin ({profile.name})",
+        f"; Auto-generated GSI Standard Map TYP for Garmin ({profile.name}, lang={lang})",
         "; Source: std3.json + GSI std.png/std.json (117+ map symbols)",
         "",
         "[_id]",
         f"FID={fid}",
         f"ProductCode={PRODUCT_ID}",
-        f"CodePage={CODE_PAGE}",
+        f"CodePage={cp}",
         "[end]",
         "",
         "[_drawOrder]",
@@ -586,12 +598,12 @@ def generate_typ_txt(
 
     lines.append("; ===== POLYGONS =====")
     for p in registry.polygons:
-        lines.extend(_emit_polygon(p))
+        lines.extend(_emit_polygon(p, lang=lang))
         lines.append("")
 
     lines.append("; ===== LINES =====")
     for ln in registry.lines:
-        lines.extend(_emit_line(ln, profile))
+        lines.extend(_emit_line(ln, profile, lang=lang))
         lines.append("")
 
     lines.append("; ===== GSI SPRITE SYMBOLS =====")
@@ -599,12 +611,12 @@ def generate_typ_txt(
         rect = sprite_map.get(sp.sprite_key)
         if not rect:
             continue
-        lines.extend(_emit_sprite_point(sp, sheet, rect, profile))
+        lines.extend(_emit_sprite_point(sp, sheet, rect, profile, lang=lang))
         lines.append("")
 
     lines.append("; ===== TEXT-ONLY LABELS =====")
     for lb in registry.labels:
-        lines.extend(_emit_label_point(lb))
+        lines.extend(_emit_label_point(lb, lang=lang))
         lines.append("")
 
     route_set = {int(n) for n in route_numbers}
@@ -616,7 +628,7 @@ def generate_typ_txt(
         lines.append("; ===== NUMBERED NATIONAL ROUTE SHIELDS (4-color 2-bit universal Japan table) =====")
         base_grid = _prepare_route_shield_grid(sheet, shield_rect)
         for rnum in uniq_routes:
-            lines.extend(_emit_route_shield_point(rnum, base_grid))
+            lines.extend(_emit_route_shield_point(rnum, base_grid, lang=lang))
             lines.append("")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

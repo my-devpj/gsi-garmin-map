@@ -144,16 +144,20 @@ def save_selected_ids(ids: set[str]) -> None:
     )
 
 
-def _match_img_to_zukaku(stem: str) -> tuple[str | None, str | None]:
-    """Return (zukaku_id, preview_tag) for a .img filename stem."""
+def _match_img_to_zukaku(stem: str) -> tuple[str | None, str | None, str]:
+    """Return (zukaku_id, preview_tag, lang) for a .img filename stem."""
     preview_tag: str | None = None
+    lang = "ja"
     base = stem
-    m = _PREVIEW_RE.match(stem)
+    m = _PREVIEW_RE.match(base)
     if m:
         base = m.group(1)
         preview_tag = m.group(2).lower()
+    if base.lower().endswith("_en"):
+        lang = "en"
+        base = base[:-3]
     zid = ZUKAKU_ID_BY_STEM.get(base) or (base if base in ZUKAKU_BY_ID else None)
-    return zid, preview_tag
+    return zid, preview_tag, lang
 
 
 def list_output_files() -> list[dict[str, Any]]:
@@ -168,7 +172,7 @@ def list_output_files() -> list[dict[str, Any]]:
                 continue
         except OSError:
             continue
-        zid, ptag = _match_img_to_zukaku(p.stem)
+        zid, ptag, flang = _match_img_to_zukaku(p.stem)
         z = ZUKAKU_BY_ID.get(zid) if zid else None
         out.append({
             "filename": p.name,
@@ -178,6 +182,7 @@ def list_output_files() -> list[dict[str, Any]]:
             "zukaku_name": z["name"] if z else None,
             "region": z["region"] if z else None,
             "preview_tag": ptag,
+            "lang": flang,
             "is_bundle": zid is None,
             "url": f"/api/download/{quote(p.name)}",
         })
@@ -279,6 +284,7 @@ def _ensure_worker_thread() -> None:
                         output_path=None,
                         fetch_missing=True,
                         preview=job["preview"],
+                        lang=job.get("lang", "ja"),
                         progress_cb=_progress,
                     )
                     with JOB_LOCK:
@@ -304,6 +310,7 @@ def _ensure_worker_thread() -> None:
                         bundle_name=job["bundle_desc"],
                         fetch_missing=True,
                         preview=job["preview"],
+                        lang=job.get("lang", "ja"),
                         progress_cb=_progress,
                     )
                     with JOB_LOCK:
@@ -340,22 +347,25 @@ def _ensure_worker_thread() -> None:
     threading.Thread(target=loop, daemon=True).start()
 
 
-def enqueue_single_build(zid: str, preview: str | None = None) -> dict[str, Any]:
+def enqueue_single_build(zid: str, preview: str | None = None, lang: str = "ja") -> dict[str, Any]:
     _ensure_worker_thread()
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ja"
     z = ZUKAKU_BY_ID[zid]
     with JOB_LOCK:
-        if ACTIVE_JOB and ACTIVE_JOB["kind"] == "single" and zid in ACTIVE_JOB["zukaku_ids"]:
+        if ACTIVE_JOB and ACTIVE_JOB["kind"] == "single" and zid in ACTIVE_JOB["zukaku_ids"] and ACTIVE_JOB.get("lang", "ja") == norm_lang:
             return {"ok": True, "status": "already_building", "id": zid}
         for qj in JOB_QUEUE:
-            if qj["kind"] == "single" and zid in qj["zukaku_ids"]:
+            if qj["kind"] == "single" and zid in qj["zukaku_ids"] and qj.get("lang", "ja") == norm_lang:
                 return {"ok": True, "status": "already_queued", "id": zid}
+        lang_tag = " [EN]" if norm_lang == "en" else ""
         JOB_QUEUE.append({
             "kind": "single",
-            "title": f"{z['name']} ({z['region']} {z['go']}-{z['ban']})",
+            "title": f"{z['name']} ({z['region']} {z['go']}-{z['ban']}){lang_tag}",
             "zukaku_ids": [zid],
             "preview": preview,
+            "lang": norm_lang,
         })
-    return {"ok": True, "status": "queued", "id": zid}
+    return {"ok": True, "status": "queued", "id": zid, "lang": norm_lang}
 
 
 def _sanitize_ascii_stem(raw: str, fallback: str) -> str:
@@ -365,24 +375,31 @@ def _sanitize_ascii_stem(raw: str, fallback: str) -> str:
     return (s or fallback)[:56]
 
 
-def enqueue_bundle_build(zids: list[str], custom_name: str = "", preview: str | None = None) -> dict[str, Any]:
+def enqueue_bundle_build(zids: list[str], custom_name: str = "", preview: str | None = None, lang: str = "ja") -> dict[str, Any]:
     _ensure_worker_thread()
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ja"
     sheets = [ZUKAKU_BY_ID[zid] for zid in zids if zid in ZUKAKU_BY_ID]
     if not sheets:
         raise ValueError("No valid zukaku selected")
     default_stem = f"gsi_bundle_{sheets[0]['img_stem']}" + (f"_plus{len(sheets)-1}" if len(sheets) > 1 else "")
+    if norm_lang == "en":
+        default_stem += "_en"
     bundle_stem = _sanitize_ascii_stem(custom_name, default_stem)
+    if norm_lang == "en" and not bundle_stem.endswith("_en"):
+        bundle_stem = f"{bundle_stem[:53]}_en"
     bundle_desc = f"GSI {bundle_stem}"[:44]
+    lang_tag = " [EN]" if norm_lang == "en" else ""
     with JOB_LOCK:
         JOB_QUEUE.append({
             "kind": "bundle",
-            "title": f"結合 ({len(sheets)} 図郭): {bundle_stem}.img",
+            "title": f"結合 ({len(sheets)} 図郭){lang_tag}: {bundle_stem}.img",
             "zukaku_ids": [s["id"] for s in sheets],
             "bundle_stem": bundle_stem,
             "bundle_desc": bundle_desc,
             "preview": preview,
+            "lang": norm_lang,
         })
-    return {"ok": True, "status": "queued", "count": len(sheets), "stem": bundle_stem}
+    return {"ok": True, "status": "queued", "count": len(sheets), "stem": bundle_stem, "lang": norm_lang}
 
 
 def enrich_zukaku(
@@ -651,7 +668,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             raw_prev = payload.get("preview")
             preview_opt = "auto" if raw_prev is True else (str(raw_prev) if isinstance(raw_prev, str) and raw_prev else None)
-            self._send_json(enqueue_single_build(zid, preview=preview_opt))
+            lang_opt = "en" if str(payload.get("lang") or "ja").lower() == "en" else "ja"
+            self._send_json(enqueue_single_build(zid, preview=preview_opt, lang=lang_opt))
             return
 
         if path.startswith("/api/select/"):
@@ -692,8 +710,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             raw_prev = payload.get("preview")
             preview_opt = "auto" if raw_prev is True else (str(raw_prev) if isinstance(raw_prev, str) and raw_prev else None)
+            lang_opt = "en" if str(payload.get("lang") or "ja").lower() == "en" else "ja"
             custom_name = str(payload.get("name") or "")
-            self._send_json(enqueue_bundle_build(sel, custom_name=custom_name, preview=preview_opt))
+            self._send_json(enqueue_bundle_build(sel, custom_name=custom_name, preview=preview_opt, lang=lang_opt))
             return
 
         if path.startswith("/api/delete_file/"):

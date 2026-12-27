@@ -1,10 +1,20 @@
 # GSI Garmin Map (`gsi-garmin-map`)
 
+**🇯🇵 日本語 README** | [🇺🇸 English README](README.en.md)
+
 国土地理院の **地理院地図 Vector（`experimental_bvmap` ZL14 PBF）** を、公式標準地図スタイル（`std3.json`）および公式地図記号スプライト（`std.png` / `std.json`）に基づいて **Garmin スマートウォッチ向け `.img` 地図** へ変換するクロスプラットフォーム・コンパイラ＆ブラウザ UI ツールです。
 
 実機検証（DUT）：**Garmin Fenix 8 (51mm / AMOLED, 454×454px)**
+姉妹ツール：**[gsi-garmin-map-viewer](https://github.com/my-devpj/gsi-garmin-map-viewer)**（生成した `.img` を PC ブラウザ上で実機転送前にプレビューできるビューワ）
 
-> **English Summary**: A zero-external-Python-dependency compiler and local web UI that converts Japan's official GSI Vector Map tiles (`experimental_bvmap`) + `std3.json` + official 117 map symbol sprites into lightweight, multi-layer Garmin `.img` topographic maps (using `mkgmap` as the binary encoder), with accurate 3D overpasses, underpass tunnels, contour labels, triangulation elevations, universal 459 national route shields, and CP932 Japanese labels.
+> **English Summary**: A zero-external-Python-dependency compiler and local web UI that converts Japan's official GSI Vector Map tiles (`experimental_bvmap`) + `std3.json` + official 117 map symbol sprites into lightweight, multi-layer Garmin `.img` topographic maps (using `mkgmap` as the binary encoder). Supports both **Japanese (`--lang ja`, CP932)** and **English/Romaji (`--lang en`, pure ASCII CP1252, `FID=7782`)** for Non-APAC / US / EU Garmin watches without Japanese fonts!
+>
+> ```bash
+> git clone https://github.com/my-devpj/gsi-garmin-map.git && cd gsi-garmin-map
+> python tools/setup_mkgmap.py
+> python -m compiler.img_builder kamikouchi --lang en   # -> output/img/takayama_07_02_kamikouchi_en.img
+> python server/server.py                               # Local browser UI (switch JP / EN in header)
+> ```
 
 ## 実機表示ギャラリー（Garmin Fenix 8 / 51mm AMOLED・120m スケール）
 
@@ -28,7 +38,9 @@
 - **単体生成 ＆ 複数図郭の結合生成**：`<総図名>_<号>_<番>_<よみ>.img`（例：鎌倉 `1.58 MB`、東京南部 `1.62 MB`、上高地 `2.12 MB` ※全国 459 国道おにぎり共通 TYP 約 0.5 MB 込み）の単体出力のほか、隣接する複数図郭（例：上高地＋周辺 8 図郭の 3×3 計 9 図郭でも約 `14 MB`）を 1 本の `.img` に結合可能
 - **6層透過オーバーレイ構造（1ファイル完結・2パス平面交差対応）**：`draw-priority` 26（地形・建物・トンネル）→ 27（地上全道路の外枠＋細街路）→ 28（地上一般道の白中塗り・ラベル）→ 29（地上幹線道路［高速/国道/県道］の色中塗り・鉄道）→ 30（高架・跨道橋）→ 31（多層 JCT 上層）を 1 本の `.img` に統合し、Mapbox GL 同等のシームレスな平面交差点・立体交差・ボックスカルバート・2×オープンエンド高架橋を Fenix 8 実機で再現
 - **公式 117 地図記号 ＋ 全国 459 国道おにぎり標識（Day / AMOLED Night 両対応）**：`std.png` からアルファ透過付き XPM を自動生成。国道 1〜507 号（全 459 路線）の番号入り青おにぎり XPM（4 色 2-bit 軽量版）を全 `.img` 共通の `FID=7781` TYP へ収録しているため、複数図郭の `.img` をウォッチへ何枚同時導入してもすべてのおにぎりが衝突・欠落なく表示されます
-- **Shift_JIS（`code-page=932`）日本語・大文字注記対応**：`〇〇ＰＡ`・`〇〇ＪＣＴ` 等の大文字英字、等高線標高（`50 M`）、標高点・三角点数値（`• 1505`, `△ 3190.0`）を正確に表示
+- **Shift_JIS（`code-page=932`）日本語 ＆ English / Romaji（`code-page=1252`）両対応**：
+  - 日本語版（`--lang ja`・`FID=7781`）：`〇〇ＰＡ`・`〇〇ＪＣＴ` 等の大文字英字、等高線標高（`50 M`）、標高点・三角点数値（`• 1505`, `△ 3190.0`）を正確に表示
+  - 英語／ローマ字版（`--lang en`・`FID=7782`・`*_en.img`）：地理院 PBF 内蔵の公式よみがな（`kana`）と国土地理院「[地名等の英語表記規程](https://www.gsi.go.jp/kihonjohochousa/multilingual.html)」（令和 8 年 3 月改正・国地達第 5 号）に準拠した音拍数ルール・追加／置換方式・`n-` ハイフン規則により、外部依存ゼロで自動変換（例：`上高地 → Kamikochi`, `田代橋 → Tashiro Br.`, `舞浜大橋 → Maihama-ohashi Br.`, `梓川 → Azusa River`, `立山 → Mt. Tateyama`, `霞沢岳 → Mt. Kasumizawa`, `有明ＪＣＴ → Ariake JCT`, `千代田区 → Chiyoda City`）。日本語フォント非搭載の海外版（北米・欧州版）Garmin でも文字化けゼロで表示でき、MapID オフセット分離により日本語版と同一ウォッチへ同時導入・切替も可能です
 
 ---
 
@@ -73,6 +85,10 @@ python -m compiler.img_builder 上高地
 python -m compiler.img_builder 高山:7-2
 python -m compiler.img_builder takayama_07_02_kamikouchi
 
+# 英語・ローマ字版（海外版 Garmin 向け CP1252 / FID=7782 → output/img/takayama_07_02_kamikouchi_en.img）
+python -m compiler.img_builder kamikouchi --lang en
+python -m compiler.img_builder kamakura --lang en
+
 # 複数図郭を 1 本の .img に結合（例：上高地＋穂高岳）
 python -m compiler.img_builder --bundle 上高地 穂高岳 --out output/img/kamikochi_hotaka.img
 
@@ -104,6 +120,7 @@ python -m compiler.img_builder 上高地 --preview
 |---|---|
 | `compiler/config.py` | FID/PID、Shift_JIS (CP932)、6層 `draw-priority`（26/27/28/29/30/31）、Fenix 8 AMOLED プロファイル |
 | `compiler/naming.py` | 全国 130 総図ローマ字マップ＋ヘボン式かな変換（4,434 図郭の一意 ASCII ファイル名生成） |
+| `compiler/romaji_labels.py` | ゼロ依存 地理院公式 `kana` → 英語／ローマ字 ASCII ラベル変換器（`--lang en` / 海外版 Garmin 向け） |
 | `compiler/type_registry.py` | **単一マスター定義**：地理院全レイヤー → Garmin Type ID（国道番号固定 ID 含む）・描画順・分類器 |
 | `compiler/typ_generator.py` | `MasterRegistry` + `std.png` から Garmin TYP (`.txt`) を全自動生成（2×オープンエンド高架橋・トンネル・番号入り国道おにぎり・Day/Night） |
 | `compiler/mkgmap_style_gen.py` | `MasterRegistry` から 1対1 の `mkgmap` スタイルを自動生成 |

@@ -26,6 +26,7 @@ USER_AGENT = "GSIGarminMap-PoC/0.1 (Garmin Fenix8 Topo Experiment)"
 
 # Garmin mapset identifiers (chosen to avoid collision with TopoActive / Japan DKG Map)
 FAMILY_ID = 7781
+FAMILY_ID_EN = 7782  # Dedicated FID for English/Romaji edition (coexists with JA on watch)
 PREVIEW_FAMILY_ID_BASE = 7800  # p01 -> 7801, p02 -> 7802, ..., pff -> 8055
 PRODUCT_ID = 1
 FAMILY_NAME = "GSI Standard Map"
@@ -33,13 +34,52 @@ SERIES_NAME = "GSI Vector Japan"
 CODE_PAGE = 932  # Shift_JIS (CP932): preserves uppercase ＰＡ/ＪＣＴ on Fenix 8!
 COPYRIGHT_MSG = "出典:国土地理院(地理院地図Vectorを加工)"
 
+FAMILY_NAME_EN = "GSI Standard Map EN"
+SERIES_NAME_EN = "GSI Vector Japan EN"
+CODE_PAGE_EN = 1252  # Latin-1 (CP1252): pure ASCII Romaji/English for Non-APAC / Global Garmin!
+COPYRIGHT_MSG_EN = "Source: GSI Japan (Vector Map)"
+SUPPORTED_LANGS = ("ja", "en")
+
 # Base 8-digit mapname offsets per vertical layer (4,434 unique non-colliding IDs each)
+# English edition adds MAPNAME_EN_OFFSET (+5000) so JA & EN of the exact same sheet coexist cleanly.
+MAPNAME_EN_OFFSET = 5000
 MAPNAME_BASE_BG = 70000001      # lv_base (-1): opaque terrain, water, buildings, contours, tunnels
 MAPNAME_BASE_CASING = 75000001  # lv0_casing (5): transparent 2-pass ground road outer casings + alleys
 MAPNAME_BASE = 73000001         # lv0 (0): transparent ground local road fills/trails + POIs/labels
 MAPNAME_BASE_MAJOR = 74000001   # lv0_major (10): transparent ground arterial road fills & ground railways
 MAPNAME_BASE_LV1 = 71000001     # lv1 (1): transparent lvOrder==1 bridge/overpass layer
 MAPNAME_BASE_LV2 = 72000001     # lv2 (2): transparent lvOrder>=2 upper-deck JCT layer
+
+
+def normalize_lang(lang: str | None) -> str:
+    val = (lang or "ja").strip().lower()
+    if val not in SUPPORTED_LANGS:
+        raise ValueError(f"Unsupported lang '{lang}': expected one of {SUPPORTED_LANGS}")
+    return val
+
+
+def get_lang_config(lang: str = "ja") -> dict[str, object]:
+    """Return Garmin metadata parameters for 'ja' (CP932) or 'en' (CP1252)."""
+    norm = normalize_lang(lang)
+    if norm == "en":
+        return {
+            "lang": "en",
+            "family_id": FAMILY_ID_EN,
+            "family_name": FAMILY_NAME_EN,
+            "series_name": SERIES_NAME_EN,
+            "code_page": CODE_PAGE_EN,
+            "copyright_msg": COPYRIGHT_MSG_EN,
+            "mapname_offset": MAPNAME_EN_OFFSET,
+        }
+    return {
+        "lang": "ja",
+        "family_id": FAMILY_ID,
+        "family_name": FAMILY_NAME,
+        "series_name": SERIES_NAME,
+        "code_page": CODE_PAGE,
+        "copyright_msg": COPYRIGHT_MSG,
+        "mapname_offset": 0,
+    }
 
 # Valid Garmin TRE draw-priority range is 0..31 (Garmin preloaded maps are ~24..25)
 DRAW_PRIORITY_BASE = 26

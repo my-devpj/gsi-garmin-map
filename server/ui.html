@@ -205,6 +205,13 @@
     <div class="meta-line" id="metaLine">読み込み中...</div>
   </div>
   <div class="header-actions">
+    <label class="mode-toggle" title="生成する地図ラベルの言語を切替（English は欧米版など非日本語 Garmin 向け CP1252 / FID=7782）">
+      <span>🌐 地図言語:</span>
+      <select id="langSelect" onchange="onChangeLang()" style="background:#0b0f15;color:var(--text);border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:12px;cursor:pointer;">
+        <option value="ja">日本語 (CP932)</option>
+        <option value="en">English / Romaji (CP1252)</option>
+      </select>
+    </label>
     <label class="mode-toggle" id="previewToggleWrap" style="display:none;" title="ON にすると _p01〜_pff の連番プレビュー名と専用 FID で出力します">
       <input type="checkbox" id="previewToggle" onchange="onTogglePreview()" />
       <span>Preview版 (_p01..)</span>
@@ -313,6 +320,7 @@ let appState = {
   filter: '',
   page: 1,
   pageSize: 100,
+  lang: localStorage.getItem('gsi_map_lang') === 'en' ? 'en' : 'ja',
   previewMode: IS_DEV_MODE && localStorage.getItem('gsi_preview_mode') === '1',
   multiSelectMode: false,
   bundleNameDirty: false,
@@ -326,6 +334,13 @@ let appState = {
 
 if (IS_DEV_MODE) {
   document.getElementById('previewToggleWrap').style.display = 'inline-flex';
+}
+document.getElementById('langSelect').value = appState.lang;
+function onChangeLang() {
+  appState.lang = document.getElementById('langSelect').value === 'en' ? 'en' : 'ja';
+  localStorage.setItem('gsi_map_lang', appState.lang);
+  renderSelectedPanel();
+  if (appState.activeSheetId) renderInspector(appState.activeSheetId);
 }
 document.getElementById('previewToggle').checked = appState.previewMode;
 function onTogglePreview() {
@@ -464,8 +479,8 @@ function renderSelectedPanel() {
       </div>`;
     return;
   }
-  const firstStem = sel[0][10].replace(/(_p[0-9a-f]{2})?\.img$/i, '');
-  const defaultStem = `gsi_bundle_${firstStem}` + (sel.length > 1 ? `_plus${sel.length - 1}` : '');
+  const firstStem = sel[0][10].replace(/(_en)?(_p[0-9a-f]{2})?\.img$/i, '');
+  const defaultStem = `gsi_bundle_${firstStem}` + (sel.length > 1 ? `_plus${sel.length - 1}` : '') + (appState.lang === 'en' ? '_en' : '');
   const curName = appState.bundleNameDirty ? appState.customBundleName : defaultStem;
 
   const listHtml = sel.map(s => {
@@ -740,9 +755,10 @@ async function renderFiles() {
 
   html += `<table><thead><tr><th>ファイル名</th><th>種別 / 図郭</th><th>サイズ</th><th>更新日時</th><th>操作</th></tr></thead><tbody>`;
   for (const f of files) {
+    const langBadge = f.lang === 'en' ? ` <span class="pill accent">EN</span>` : '';
     const kind = f.is_bundle
-      ? `<span class="pill accent">結合 .img</span>`
-      : `<strong>${esc(f.zukaku_name)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(f.region)}</span>` +
+      ? `<span class="pill accent">結合 .img</span>${langBadge}`
+      : `<strong>${esc(f.zukaku_name)}</strong> <span style="font-size:11px;color:var(--muted);">${esc(f.region)}</span>${langBadge}` +
         (f.preview_tag ? ` <span class="pill accent">${esc(f.preview_tag)}</span>` : ` <span class="pill ok">通常版</span>`);
     html += `<tr>
       <td><code>${esc(f.filename)}</code></td>
@@ -803,7 +819,7 @@ async function buildOne(id) {
   await fetch('/api/build/' + encodeURIComponent(id), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ preview: appState.previewMode }),
+    body: JSON.stringify({ preview: appState.previewMode, lang: appState.lang }),
   });
   await refreshOverview();
   await loadMapGrid();
@@ -817,7 +833,7 @@ async function buildBundle() {
   await fetch('/api/build_bundle', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, preview: appState.previewMode }),
+    body: JSON.stringify({ name, preview: appState.previewMode, lang: appState.lang }),
   });
   await refreshOverview();
 }
@@ -828,7 +844,7 @@ async function buildBundleFromSide() {
   await fetch('/api/build_bundle', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, preview: appState.previewMode }),
+    body: JSON.stringify({ name, preview: appState.previewMode, lang: appState.lang }),
   });
   await refreshOverview();
 }
@@ -840,7 +856,7 @@ async function buildSelectedIndividually() {
     await fetch('/api/build/' + encodeURIComponent(s[0]), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ preview: appState.previewMode }),
+      body: JSON.stringify({ preview: appState.previewMode, lang: appState.lang }),
     });
   }
   await refreshOverview();
@@ -878,9 +894,10 @@ async function renderInspector(id) {
   else if (z.queued) stBadge = `<span class="pill" style="border-color:#b45309;color:#fcd34d;">⏳ キュー待機中</span>`;
   else if (z.built) stBadge = `<span class="pill ok">✅ 生成済 (${fmtBytes(z.size_bytes)})</span>`;
 
+  const langSfx = appState.lang === 'en' ? '_en' : '';
   const modeHint = appState.previewMode
-    ? `出力 (Preview): <code>${esc(z.img_stem)}_pXX.img</code>`
-    : `出力ファイル: <code>${esc(z.img_filename)}</code>`;
+    ? `出力 (Preview${appState.lang === 'en' ? ' / EN' : ''}): <code>${esc(z.img_stem)}${langSfx}_pXX.img</code>`
+    : `出力ファイル${appState.lang === 'en' ? ' (English / CP1252)' : ''}: <code>${esc(z.img_stem)}${langSfx}.img</code>`;
 
   const filesHtml = (z.built_files && z.built_files.length)
     ? `<div style="margin-top:10px;">

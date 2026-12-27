@@ -41,10 +41,12 @@ from .config import (
     PRODUCT_ID,
     REGIONS_JAPAN_PATH,
     SERIES_NAME,
+    SUPPORTED_LANGS,
     WORK_DIR,
     ZUKAKU_JAPAN_PATH,
     RenderProfile,
     find_mkgmap_jar,
+    get_lang_config,
 )
 from .mkgmap_style_gen import generate_mkgmap_style
 from .naming import zukaku_img_filename, zukaku_img_stem
@@ -97,10 +99,15 @@ def get_registry() -> MasterRegistry:
     return _REGISTRY_CACHE
 
 
-def _resolve_preview_tag(stem: str, preview: str | None, out_dir: pathlib.Path = OUTPUT_IMG_DIR) -> tuple[str | None, int]:
+def _resolve_preview_tag(
+    stem: str,
+    preview: str | None,
+    out_dir: pathlib.Path = OUTPUT_IMG_DIR,
+    base_family_id: int = FAMILY_ID,
+) -> tuple[str | None, int]:
     """Resolve optional preview tag ('auto' or 'p01'..'pff') -> (tag, family_id)."""
     if not preview:
-        return None, FAMILY_ID
+        return None, base_family_id
     low = preview.strip().lower()
     if low == "auto":
         pat = re.compile(rf"^{re.escape(stem)}_p([0-9a-f]{{2}})\.img$", re.IGNORECASE)
@@ -125,18 +132,27 @@ def prepare_shared_mkgmap_assets(
     registry: MasterRegistry,
     profile: RenderProfile = FENIX8_AMOLED_PROFILE,
     family_id: int = FAMILY_ID,
+    code_page: int = CODE_PAGE,
+    lang: str = "ja",
     route_numbers: Iterable[int] = (),
     asset_dir: pathlib.Path | None = None,
 ) -> tuple[pathlib.Path, pathlib.Path]:
     """Generate/refresh the 1-to-1 mkgmap style directory and TYP .txt file."""
     base_dir = WORK_DIR if asset_dir is None else asset_dir
     style_dir = generate_mkgmap_style(registry, base_dir / "style", route_numbers=route_numbers)
-    typ_name = f"gsi_std_{profile.name}_fid{family_id}.txt" if family_id != FAMILY_ID else f"gsi_std_{profile.name}.txt"
+    lang_sfx = f"_{lang}" if lang != "ja" else ""
+    typ_name = (
+        f"gsi_std_{profile.name}{lang_sfx}_fid{family_id}.txt"
+        if family_id != FAMILY_ID
+        else f"gsi_std_{profile.name}{lang_sfx}.txt"
+    )
     typ_txt = generate_typ_txt(
         registry,
         base_dir / typ_name,
         profile=profile,
         family_id=family_id,
+        code_page=code_page,
+        lang=lang,
         route_numbers=route_numbers,
     )
     return style_dir, typ_txt
@@ -160,30 +176,32 @@ def _compile_osm_layers_to_subtiles(
     family_id: int = FAMILY_ID,
     family_name: str = FAMILY_NAME,
     series_name: str = SERIES_NAME,
+    code_page: int = CODE_PAGE,
+    copyright_msg: str = COPYRIGHT_MSG,
+    mapname_offset: int = 0,
+    lang: str = "ja",
     preview_tag: str | None = None,
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> list[pathlib.Path]:
-    """Compile emitted 5-layer OSM XML files into individual Garmin tile .img files.
-
-    - lv_base (draw-priority=27, opaque): background, polygons, contours, rivers, cliffs, boundaries, tunnels
-    - lv0 (draw-priority=28, transparent): ground local roads/trails (lvOrder<=0) + POIs/labels
-    - lv0_major (draw-priority=29, transparent): ground arterial roads (pref/nat/exp) & ground railways
-    - lv1 (draw-priority=30, transparent): lvOrder==1 bridges & overpasses
-    - lv2 (draw-priority=31, transparent): lvOrder>=2 upper-deck JCT viaducts
-    """
+    """Compile emitted 6-layer OSM XML files into individual Garmin tile .img files."""
     zid = zukaku["id"]
     zname = zukaku["name"]
     img_stem = str(zukaku.get("img_stem") or zukaku_img_stem(zukaku))
+    area_name = img_stem if lang == "en" else zname
+    lang_sfx = "_en" if lang == "en" else ""
     tag_suffix = f"_{preview_tag}" if preview_tag else ""
-    desc_base = f"GSI {img_stem}{tag_suffix}"
+    desc_base = f"GSI {img_stem}{lang_sfx}{tag_suffix}"
+
+    def _mn(key: str, default_base: int) -> str:
+        return str(int(zukaku.get(key) or default_base) + int(mapname_offset))
 
     layer_defs = [
-        (-1, str(zukaku.get("garmin_mapname_base") or MAPNAME_BASE_BG), DRAW_PRIORITY_BASE, False, f"{desc_base} BG", "地形・建物・トンネル層"),
-        (5, str(zukaku.get("garmin_mapname_casing") or MAPNAME_BASE_CASING), DRAW_PRIORITY_CASING, True, f"{desc_base} C0", "地上道路外枠層 (casing)"),
-        (0, str(zukaku.get("garmin_mapname") or MAPNAME_BASE), DRAW_PRIORITY_LV0, True, desc_base, "地上一般道・ラベル層"),
-        (10, str(zukaku.get("garmin_mapname_major") or MAPNAME_BASE_MAJOR), DRAW_PRIORITY_MAJOR, True, f"{desc_base} M0", "幹線道路・鉄道層"),
-        (1, str(zukaku.get("garmin_mapname_lv1") or MAPNAME_BASE_LV1), DRAW_PRIORITY_LV1, True, f"{desc_base} L1", "高架・跨道橋層 (lv1)"),
-        (2, str(zukaku.get("garmin_mapname_lv2") or MAPNAME_BASE_LV2), DRAW_PRIORITY_LV2, True, f"{desc_base} L2", "多層JCT上層 (lv2)"),
+        (-1, _mn("garmin_mapname_base", MAPNAME_BASE_BG), DRAW_PRIORITY_BASE, False, f"{desc_base} BG", "地形・建物・トンネル層"),
+        (5, _mn("garmin_mapname_casing", MAPNAME_BASE_CASING), DRAW_PRIORITY_CASING, True, f"{desc_base} C0", "地上道路外枠層 (casing)"),
+        (0, _mn("garmin_mapname", MAPNAME_BASE), DRAW_PRIORITY_LV0, True, desc_base, "地上一般道・ラベル層"),
+        (10, _mn("garmin_mapname_major", MAPNAME_BASE_MAJOR), DRAW_PRIORITY_MAJOR, True, f"{desc_base} M0", "幹線道路・鉄道層"),
+        (1, _mn("garmin_mapname_lv1", MAPNAME_BASE_LV1), DRAW_PRIORITY_LV1, True, f"{desc_base} L1", "高架・跨道橋層 (lv1)"),
+        (2, _mn("garmin_mapname_lv2", MAPNAME_BASE_LV2), DRAW_PRIORITY_LV2, True, f"{desc_base} L2", "多層JCT上層 (lv2)"),
     ]
 
     tiles_out = job_dir / "tiles"
@@ -202,14 +220,14 @@ def _compile_osm_layers_to_subtiles(
         cmd_args = [
             f"--output-dir={tiles_out}",
             f"--style-file={style_dir}",
-            f"--code-page={CODE_PAGE}",
+            f"--code-page={code_page}",
             f"--family-id={family_id}",
             f"--product-id={PRODUCT_ID}",
             f"--family-name={family_name}",
             f"--series-name={series_name}",
-            f"--area-name={zname}",
+            f"--area-name={area_name}",
             f"--description={desc}"[:48],
-            f"--copyright-message={COPYRIGHT_MSG}",
+            f"--copyright-message={copyright_msg}",
             f"--mapname={mapname}",
             f"--draw-priority={prio}",
             "--order-by-decreasing-area",
@@ -241,31 +259,47 @@ def build_zukaku_img(
     fetch_missing: bool = True,
     profile: RenderProfile = FENIX8_AMOLED_PROFILE,
     preview: str | None = None,
+    lang: str = "ja",
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Build a standalone single-file Garmin .img containing 5 stacked vertical layers."""
+    """Build a standalone single-file Garmin .img containing 6 stacked vertical layers."""
     t0 = time.perf_counter()
     if progress_cb:
         progress_cb({"stage": "init", "message": "PBF タイル取得・OSM 変換を準備中...", "percent": 2})
     registry = get_registry()
     engine = get_style_engine()
+    lcfg = get_lang_config(lang)
+    norm_lang = str(lcfg["lang"])
+    base_fid = int(lcfg["family_id"])
+    base_fam_name = str(lcfg["family_name"])
+    base_ser_name = str(lcfg["series_name"])
+    code_page = int(lcfg["code_page"])
+    copyright_msg = str(lcfg["copyright_msg"])
+    mapname_offset = int(lcfg["mapname_offset"])
 
     zid = zukaku["id"]
     zname = zukaku["name"]
-    mapname = str(zukaku.get("garmin_mapname") or MAPNAME_BASE)
+    mapname = str(int(zukaku.get("garmin_mapname") or MAPNAME_BASE) + mapname_offset)
     img_stem = str(zukaku.get("img_stem") or zukaku_img_stem(zukaku))
-    preview_tag, fid = _resolve_preview_tag(img_stem, preview, OUTPUT_IMG_DIR)
-    fam_name = f"{FAMILY_NAME} {preview_tag}" if preview_tag else FAMILY_NAME
-    ser_name = f"{SERIES_NAME} {preview_tag}" if preview_tag else SERIES_NAME
-    img_filename = f"{img_stem}_{preview_tag}.img" if preview_tag else str(zukaku.get("img_filename") or f"{img_stem}.img")
+    out_stem = f"{img_stem}_en" if norm_lang == "en" else img_stem
+    preview_tag, fid = _resolve_preview_tag(out_stem, preview, OUTPUT_IMG_DIR, base_family_id=base_fid)
+    fam_name = f"{base_fam_name} {preview_tag}" if preview_tag else base_fam_name
+    ser_name = f"{base_ser_name} {preview_tag}" if preview_tag else base_ser_name
+    img_filename = f"{out_stem}_{preview_tag}.img" if preview_tag else f"{out_stem}.img"
 
-    job_dir = WORK_DIR / "jobs" / zid
+    job_dir = WORK_DIR / "jobs" / (f"{zid}_en" if norm_lang == "en" else zid)
     if job_dir.exists():
         shutil.rmtree(job_dir, ignore_errors=True)
     job_dir.mkdir(parents=True, exist_ok=True)
 
     osm_stats = emit_zukaku_osm_layers(
-        zukaku, job_dir, registry=registry, engine=engine, fetch_missing=fetch_missing, progress_cb=progress_cb
+        zukaku,
+        job_dir,
+        registry=registry,
+        engine=engine,
+        fetch_missing=fetch_missing,
+        lang=norm_lang,
+        progress_cb=progress_cb,
     )
     osm_files: dict[int, pathlib.Path] = osm_stats.pop("osm_files")
     route_numbers: list[int] = osm_stats.get("route_numbers", [])
@@ -273,7 +307,13 @@ def build_zukaku_img(
     if progress_cb:
         progress_cb({"stage": "assets", "message": f"スタイル・TYP を生成中 (国道番号 {len(route_numbers)}種)...", "percent": 46})
     style_dir, typ_txt = prepare_shared_mkgmap_assets(
-        registry, profile=profile, family_id=fid, route_numbers=route_numbers, asset_dir=job_dir
+        registry,
+        profile=profile,
+        family_id=fid,
+        code_page=code_page,
+        lang=norm_lang,
+        route_numbers=route_numbers,
+        asset_dir=job_dir,
     )
 
     tile_imgs = _compile_osm_layers_to_subtiles(
@@ -284,6 +324,10 @@ def build_zukaku_img(
         family_id=fid,
         family_name=fam_name,
         series_name=ser_name,
+        code_page=code_page,
+        copyright_msg=copyright_msg,
+        mapname_offset=mapname_offset,
+        lang=norm_lang,
         preview_tag=preview_tag,
         progress_cb=progress_cb,
     )
@@ -294,12 +338,12 @@ def build_zukaku_img(
     mkgmap_out = job_dir / "out"
     mkgmap_out.mkdir(parents=True, exist_ok=True)
 
-    # Combine lv_base + lv0 + lv1 + lv2 + shared TYP into ONE gmapsupp.img
-    desc = f"GSI {img_stem}_{preview_tag}" if preview_tag else f"GSI {img_stem}"
+    # Combine 6 vertical sub-maps + shared TYP into ONE gmapsupp.img
+    desc = f"GSI {out_stem}_{preview_tag}" if preview_tag else f"GSI {out_stem}"
     _run_mkgmap(
         [
             f"--output-dir={mkgmap_out}",
-            f"--code-page={CODE_PAGE}",
+            f"--code-page={code_page}",
             f"--family-id={fid}",
             f"--product-id={PRODUCT_ID}",
             f"--family-name={fam_name}",
@@ -330,12 +374,13 @@ def build_zukaku_img(
         "id": zid,
         "name": zname,
         "region": zukaku.get("region", ""),
+        "lang": norm_lang,
         "img_filename": output_path.name,
         "preview_tag": preview_tag,
         "garmin_mapname": mapname,
         "subtile_count": len(tile_imgs),
         "family_id": fid,
-        "code_page": CODE_PAGE,
+        "code_page": code_page,
         "profile": profile.name,
         "size_bytes": output_path.stat().st_size,
         "output_path": str(output_path),
@@ -351,9 +396,10 @@ def build_bundle_img(
     fetch_missing: bool = True,
     profile: RenderProfile = FENIX8_AMOLED_PROFILE,
     preview: str | None = None,
+    lang: str = "ja",
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Build multiple 1:25,000 zukaku sheets (with 5-layer stack) into ONE combined Garmin .img."""
+    """Build multiple 1:25,000 zukaku sheets (with 6-layer stack) into ONE combined Garmin .img."""
     if not zukaku_list:
         raise ValueError("zukaku_list must not be empty")
 
@@ -362,21 +408,30 @@ def build_bundle_img(
         progress_cb({"stage": "init", "message": "結合ビルドのスタイル・TYP を準備中...", "percent": 2})
     registry = get_registry()
     engine = get_style_engine()
+    lcfg = get_lang_config(lang)
+    norm_lang = str(lcfg["lang"])
+    base_fid = int(lcfg["family_id"])
+    base_fam_name = str(lcfg["family_name"])
+    base_ser_name = str(lcfg["series_name"])
+    code_page = int(lcfg["code_page"])
+    copyright_msg = str(lcfg["copyright_msg"])
+    mapname_offset = int(lcfg["mapname_offset"])
+
     base_stem = output_path.stem
-    preview_tag, fid = _resolve_preview_tag(base_stem, preview, output_path.parent)
+    preview_tag, fid = _resolve_preview_tag(base_stem, preview, output_path.parent, base_family_id=base_fid)
     if preview_tag:
         output_path = output_path.parent / f"{base_stem}_{preview_tag}.img"
-    fam_name = f"{FAMILY_NAME} {preview_tag}" if preview_tag else FAMILY_NAME
-    ser_name = f"{SERIES_NAME} {preview_tag}" if preview_tag else SERIES_NAME
+    fam_name = f"{base_fam_name} {preview_tag}" if preview_tag else base_fam_name
+    ser_name = f"{base_ser_name} {preview_tag}" if preview_tag else base_ser_name
 
-    job_dir = WORK_DIR / "jobs" / "_bundle"
+    job_dir = WORK_DIR / "jobs" / ("_bundle_en" if norm_lang == "en" else "_bundle")
     if job_dir.exists():
         shutil.rmtree(job_dir, ignore_errors=True)
     job_dir.mkdir(parents=True, exist_ok=True)
     mkgmap_out = job_dir / "out"
     mkgmap_out.mkdir(parents=True, exist_ok=True)
 
-    # Pass 1: Decode PBF & emit 5-layer OSM XML for every sheet, aggregating used national route numbers
+    # Pass 1: Decode PBF & emit 6-layer OSM XML for every sheet, aggregating used national route numbers
     sheet_jobs: list[tuple[dict[str, Any], pathlib.Path, dict[int, pathlib.Path]]] = []
     all_route_numbers: set[int] = set()
     total_tiles = 0
@@ -399,7 +454,7 @@ def build_bundle_img(
             })
 
         stats = emit_zukaku_osm_layers(
-            z, sub_dir, registry=registry, engine=engine, fetch_missing=fetch_missing, progress_cb=_osm_cb
+            z, sub_dir, registry=registry, engine=engine, fetch_missing=fetch_missing, lang=norm_lang, progress_cb=_osm_cb
         )
         osm_files: dict[int, pathlib.Path] = stats.pop("osm_files")
         all_route_numbers.update(stats.get("route_numbers", []))
@@ -415,10 +470,16 @@ def build_bundle_img(
             "percent": 47,
         })
     style_dir, typ_txt = prepare_shared_mkgmap_assets(
-        registry, profile=profile, family_id=fid, route_numbers=all_route_numbers, asset_dir=job_dir
+        registry,
+        profile=profile,
+        family_id=fid,
+        code_page=code_page,
+        lang=norm_lang,
+        route_numbers=all_route_numbers,
+        asset_dir=job_dir,
     )
 
-    # Pass 2: Compile 5-layer subtiles per sheet using shared style
+    # Pass 2: Compile 6-layer subtiles per sheet using shared style
     all_tile_imgs: list[pathlib.Path] = []
     for idx_s, (z, sub_dir, osm_files) in enumerate(sheet_jobs, start=1):
         def _compile_cb(ev: dict[str, Any], _i: int = idx_s, _zn: str = z["name"]) -> None:
@@ -440,6 +501,10 @@ def build_bundle_img(
             family_id=fid,
             family_name=fam_name,
             series_name=ser_name,
+            code_page=code_page,
+            copyright_msg=copyright_msg,
+            mapname_offset=mapname_offset,
+            lang=norm_lang,
             preview_tag=preview_tag,
             progress_cb=_compile_cb,
         )
@@ -451,7 +516,7 @@ def build_bundle_img(
     _run_mkgmap(
         [
             f"--output-dir={mkgmap_out}",
-            f"--code-page={CODE_PAGE}",
+            f"--code-page={code_page}",
             f"--family-id={fid}",
             f"--product-id={PRODUCT_ID}",
             f"--family-name={fam_name}",
@@ -479,10 +544,11 @@ def build_bundle_img(
 
     return {
         "bundle_name": bundle_name,
+        "lang": norm_lang,
         "img_filename": output_path.name,
         "preview_tag": preview_tag,
         "family_id": fid,
-        "code_page": CODE_PAGE,
+        "code_page": code_page,
         "sheet_count": len(zukaku_list),
         "subtile_count": len(all_tile_imgs),
         "sheet_ids": [z["id"] for z in zukaku_list],
@@ -503,9 +569,11 @@ def _resolve_zukaku(target: str, catalog: list[dict[str, Any]]) -> dict[str, Any
     if t in by_id:
         return by_id[t]
     stem_t = t[:-4] if t.lower().endswith(".img") else t
+    if stem_t.lower().endswith("_en"):
+        stem_t = stem_t[:-3]
     by_stem = {z["img_stem"]: z for z in catalog}
-    if stem_t in by_stem:
-        return by_stem[stem_t]
+    if stem_t.lower() in by_stem:
+        return by_stem[stem_t.lower()]
     # Official GSI index form: e.g. "高山:7-2" or "高山 7-2"
     m_idx = re.fullmatch(r"(.+?)[:\s]+(\d+)-(\d+)", t)
     if m_idx:
@@ -514,6 +582,10 @@ def _resolve_zukaku(target: str, catalog: list[dict[str, Any]]) -> dict[str, Any
             if z["region"] == reg_name and int(z["go"]) == go_s and int(z["ban"]) == ban_s:
                 return z
     matches = [z for z in catalog if z["name"] == t]
+    if not matches and t.isascii():
+        # Match by Romaji sheet name suffix (e.g. "kamikouchi", "kamakura", "fujisan")
+        tl = t.lower()
+        matches = [z for z in catalog if z["img_stem"].split("_")[-1] == tl]
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
@@ -539,6 +611,12 @@ def main() -> None:
         const="auto",
         default=None,
         help="Emit hex preview filename (<stem>_p01.img .. _pff.img) with unique FID; omit value to auto-increment",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=list(SUPPORTED_LANGS),
+        default="ja",
+        help="Map label language: 'ja' (Japanese CP932, FID=7781) or 'en' (English/Romaji CP1252, FID=7782)",
     )
     parser.add_argument("--offline", action="store_true", help="Use cached PBF tiles only")
     parser.add_argument("--fetch-only", action="store_true", help="Only fetch/cache required PBF tiles")
@@ -568,10 +646,11 @@ def main() -> None:
         return
 
     if args.bundle or len(resolved) > 1:
-        out = args.out or (OUTPUT_IMG_DIR / "gsi_bundle.img")
-        res = build_bundle_img(resolved, out, fetch_missing=not args.offline, preview=args.preview)
+        default_bundle = "gsi_bundle_en.img" if args.lang == "en" else "gsi_bundle.img"
+        out = args.out or (OUTPUT_IMG_DIR / default_bundle)
+        res = build_bundle_img(resolved, out, fetch_missing=not args.offline, preview=args.preview, lang=args.lang)
     else:
-        res = build_zukaku_img(resolved[0], args.out, fetch_missing=not args.offline, preview=args.preview)
+        res = build_zukaku_img(resolved[0], args.out, fetch_missing=not args.offline, preview=args.preview, lang=args.lang)
 
     print(json.dumps(res, ensure_ascii=False, indent=2))
 

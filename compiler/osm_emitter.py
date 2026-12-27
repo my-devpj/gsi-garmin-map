@@ -23,6 +23,7 @@ from .mvt_decoder import (
     ring_signed_area_px,
     tile_px_to_latlon,
 )
+from .romaji_labels import format_label_en
 from .style_engine import IndexedStyleEngine, get_style_engine
 from .type_registry import CASING_ROAD_CLASSES, ROUTE_SHIELD_MAX_NUM, MasterRegistry, route_num_cls_id
 
@@ -152,6 +153,7 @@ def emit_zukaku_osm_layers(
     registry: MasterRegistry,
     engine: IndexedStyleEngine | None = None,
     fetch_missing: bool = True,
+    lang: str = "ja",
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Decode GSI ZL14 PBF tiles once and split into 5 physical elevation/hierarchy layers:
@@ -427,7 +429,8 @@ def emit_zukaku_osm_layers(
                                     if dkey not in seen_sprites:
                                         seen_sprites.add(dkey)
                                         used_route_numbers.add(rnum)
-                                        add_poi_node(lat, lon, [("gsi_cls", rcls), ("name", f"国道{rnum}号")])
+                                        r_label = f"Route {rnum}" if lang == "en" else f"国道{rnum}号"
+                                        add_poi_node(lat, lon, [("gsi_cls", rcls), ("name", r_label)])
                                         layer_counts["sym:transp"] = layer_counts.get("sym:transp", 0) + 1
                                     continue
 
@@ -467,10 +470,17 @@ def emit_zukaku_osm_layers(
                                     paired_ele_lbl = ("lbl_route_num", rtxt, 0.00024)
                                 elif props.get("name"):
                                     rtxt = str(props["name"]).strip()
-                                    tags.append(("name", rtxt))
-                                    paired_ele_lbl = ("lbl_transport", rtxt, 0.00024)
+                                    if lang == "en":
+                                        rtxt = format_label_en(rtxt, props.get("kana"), "lbl_transport") or ""
+                                    if rtxt:
+                                        tags.append(("name", rtxt))
+                                        paired_ele_lbl = ("lbl_transport", rtxt, 0.00024)
                             elif props.get("knj"):
-                                tags.append(("name", str(props["knj"]).strip()))
+                                ktxt = str(props["knj"]).strip()
+                                if lang == "en":
+                                    ktxt = format_label_en(ktxt, props.get("kana"), "") or ""
+                                if ktxt:
+                                    tags.append(("name", ktxt))
                             add_poi_node(lat, lon, tags)
                             layer_counts[f"sym:{lname}"] = layer_counts.get(f"sym:{lname}", 0) + 1
 
@@ -509,6 +519,8 @@ def emit_zukaku_osm_layers(
                             or (f"R{props['nRNo']}" if props.get("nRNo") else "")
                             or (props.get("uRNo") or "")
                         ).strip()
+                        if txt and lang == "en":
+                            txt = format_label_en(txt, props.get("kana"), "lbl_transport") or ""
                         if txt:
                             lcls = "lbl_route_num" if (props.get("nRNo") or props.get("uRNo")) else "lbl_transport"
                             dkey = (lcls, txt, int(round(lat * 800)), int(round(lon * 800)))
@@ -534,6 +546,11 @@ def emit_zukaku_osm_layers(
                     lcls = registry.classify_label(props, matched)
                     if not lcls:
                         continue
+                    if lang == "en":
+                        en_text = format_label_en(text, props.get("kana"), lcls, props.get("annoCtg"))
+                        if not en_text:
+                            continue
+                        text = en_text
                     dkey = (lcls, text, int(round(lat * 700)), int(round(lon * 700)))
                     if dkey in seen_labels:
                         continue
