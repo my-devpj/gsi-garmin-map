@@ -121,15 +121,17 @@ python -m compiler.img_builder 上高地 --preview
 
 ---
 
-## 今後の拡張アイデア（Contribution 歓迎！）
+## 今後の妄想
 
-こんな機能追加・改善アイデアに興味のある方の PR / Issue をお待ちしています（詳細は [CONTRIBUTING.md](CONTRIBUTING.md) および [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) へ）：
+個人的な今後の妄想リストです。MIT ライセンスで公開していますので、本リポジトリをベースにぜひ自由に Fork・改造・機能拡張して楽しんでください（改造時のヒントや実機知見は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) および [CONTRIBUTING.md](CONTRIBUTING.md) にまとめています）：
 
 - **DEM（数値標高モデル）陰影起伏・3D 標高データ埋め込み**（`mkgmap --dem` + 地理院標高タイル）
 - **ZL15 オプション対応**（戸建て等の普通建物 `ftCode=3101` を選択的に取り込む `--detail-buildings` モード）
 - **他 Garmin 機種向けプロファイル**（MIP 液晶の Fenix 7 / Enduro / Edge サイクルコンピュータ向け線幅・配色プロファイル）
 - **ルーティング（経路探索）対応**（登山道・林道・一般道の Garmin ルーティングネットワーク構築）
 - **AMOLED ダークモード（NightXpm）の実機チューニング**
+
+> **メンテナンス方針について**：本プロジェクトは個人の趣味として制作・公開しているものです。Issue や Pull Request の個別対応・マージ管理は基本的に行っておりませんので、あらかじめご了承ください。Fork のうえご自身の用途に合わせて自由にカスタマイズ・再配布していただければ幸いです。
 
 ---
 
