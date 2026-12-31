@@ -41,6 +41,10 @@ def main() -> None:
     for sample_rnum in (1, 16, 130, 134, 158, 390, 507):
         assert f"Type=0x{route_num_garmin_type(sample_rnum):x}" in typ_content
         assert f"String1=0x00,国道{sample_rnum}号" in typ_content
+    # Regression check: 2:1 contour hierarchy (50m major LineWidth=1 #B48424 vs 10m minor 32x1 XPM #C8A03C)
+    assert "Type=0x22\nString1=0x00,等高線（計曲線）" in typ_content
+    assert '"# c #B48424"' in typ_content
+    assert 'Type=0x21\nString1=0x00,等高線（主曲線）\nUseOrientation=Y\nExtendedLabels=Y\nFontStyle=NoLabel\nXpm="32 1 4 1"' in typ_content
 
     style_dir = generate_mkgmap_style(reg, WORK_DIR / "test_style", route_numbers=[1, 134, 158])
     for fname in ("version", "info", "options", "polygons", "lines", "points"):

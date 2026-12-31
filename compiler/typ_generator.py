@@ -116,6 +116,11 @@ def _make_line_32xh(pattern: str, h: int) -> tuple[list[str], bool]:
     h = max(1, min(16, h))
     rows: list[str] = []
 
+    if pattern == "solid_1px":
+        # Razor-sharp 1px physical solid line on Fenix 8 AMOLED (e.g. 10m minor contours 0x21
+        # and minor depth contours 0x24 -> exact 1:2 ratio against native LineWidth=1 2px majors)
+        return ["#" * 32], False
+
     if pattern == "dash":
         row = "######....######....######......"[:32]
         return [row for _ in range(h)], False

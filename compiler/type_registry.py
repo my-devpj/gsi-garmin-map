@@ -210,28 +210,31 @@ POLYGON_SPECS: list[PolygonSpec] = [
 
 LINE_SPECS: list[LineSpec] = [
     # --- Contours (Native Garmin contour types for clean elevation labels) ---
+    # Exact 2:1 visual hierarchy on Fenix 8 AMOLED matching GSI std3.json (1.4px : 0.7px):
+    #   contour_major (50m): native LineWidth=1 (2px physical) in deeper ochre #B48424
+    #   contour_minor (10m): 32x1 XPM solid_1px (1px physical) in official #C8A03C
     LineSpec(
         "contour_major", 0x22, 20, "等高線（計曲線）",
-        day_fg="#C8A03C", night_fg="#B8943E", width=1, pattern="solid",
+        day_fg="#B48424", night_fg="#D0A84A", width=1, pattern="solid",
         font_style="SmallFont", day_text="#9E7820", night_text="#D8B860",
     ),
     LineSpec(
         "contour_minor", 0x21, 22, "等高線（主曲線）",
-        day_fg="#C8A03C", night_fg="#8C702D", width=1, pattern="solid",
+        day_fg="#C8A03C", night_fg="#8C702D", width=1, pattern="solid_1px",
     ),
     LineSpec(
         "contour_aux", 0x20, 24, "等高線（補助曲線）",
         day_fg="#C8A03C", night_fg="#7A6228", width=1, pattern="long_dash",
     ),
-    # --- Depth contours (Native Garmin depth contour types 0x23..0x25) ---
+    # --- Depth contours (Native Garmin depth contour types 0x23..0x25, matching 2:1 hierarchy) ---
     LineSpec(
         "depth_major", 0x25, 20, "等深線（計曲線）",
-        day_fg="#145AFF", night_fg="#4E8EFF", width=2, pattern="solid",
+        day_fg="#145AFF", night_fg="#5898FF", width=1, pattern="solid",
         font_style="SmallFont", day_text="#145AFF", night_text="#74A8FF",
     ),
     LineSpec(
         "depth_minor", 0x24, 22, "等深線（主曲線）",
-        day_fg="#145AFF", night_fg="#3C74D6", width=1, pattern="solid",
+        day_fg="#145AFF", night_fg="#3C74D6", width=1, pattern="solid_1px",
     ),
     LineSpec(
         "depth_aux", 0x23, 24, "等深線（補助曲線）",
