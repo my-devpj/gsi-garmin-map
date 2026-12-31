@@ -281,7 +281,11 @@ def emit_zukaku_osm_layers(
     tiles_fetched = 0
     layer_counts: dict[str, int] = {}
 
-    # Dedup sets for point features across tile seams (grid cell ~ 25m for symbols, ~ 150m for labels)
+    # Dedup sets for point features across tile seams:
+    # - Dense landformp / symbol sprites (e.g. 砂礫地 ftCode=7601 spaced 5-15m apart):
+    #   use ~2.2m grid (lat/lon * 50000) to eliminate MVT tile-buffer duplicates (<0.5m)
+    #   without thinning legitimate closely spaced gravel/scree/vegetation dots!
+    # - Route shields (transp) keep ~28m grid (* 4000); text labels keep ~150m grid.
     seen_sprites: set[tuple[str, int, int]] = set()
     seen_labels: set[tuple[str, str, int, int]] = set()
     used_route_numbers: set[int] = set()
@@ -435,7 +439,11 @@ def emit_zukaku_osm_layers(
                                     continue
 
                         sp = registry.sprite_by_key[icon_name]
-                        dkey = (sp.cls_id, int(round(lat * 4000)), int(round(lon * 4000)))
+                        # Dense micro-dot & symbol sprites (landformp 砂礫地/雨裂/岩, symbol) can be
+                        # legitimately spaced 5-15m apart; dedup tile-seam buffer copies at ~2.2m (*50000),
+                        # while keeping ~28m (*4000) dedup for transp badges.
+                        grid_scale = 4000 if lname == "transp" else 50000
+                        dkey = (sp.cls_id, int(round(lat * grid_scale)), int(round(lon * grid_scale)))
                         if dkey not in seen_sprites:
                             seen_sprites.add(dkey)
                             tags = [("gsi_cls", sp.cls_id)]
