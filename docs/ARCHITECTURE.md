@@ -8,9 +8,9 @@
 
 ## 1. 設計思想（Single Source of Truth）
 
-国土地理院の地理院地図 Vector（`experimental_bvmap` ZL14 PBF）と標準地図スタイル `std3.json`（約 2,300 リーフ定義）・公式スプライト `std.png`（118 記号）を手書きの `mkgmap` スタイルで保守するのは現実的ではありません。
+国土地理院の地理院地図 Vector（`experimental_bvmap` ZL14 PBF）と標準地図スタイル `std3.json`（約 2,300 リーフ定義）・公式スプライト `std.png`（118 記号）を従来のスタイルで保守するのは容易ではありません。
 
-本システムでは **Python の `MasterRegistry`（`compiler/type_registry.py`）を唯一の正規マスター** とし、以下を毎回 100% 同期生成します：
+本システムでは **Python の `MasterRegistry`（`compiler/type_registry.py`）を唯一の正規マスター** とし、以下を毎回、同期生成します：
 
 1. **6層分離 OSM XML（`compiler/osm_emitter.py`）**：MVT v2 を 1 回だけデコードし、物理的な上下階層および 2 パス道路描画（外枠／一般道中塗り／幹線中塗り）ごとに 6 つの `.osm` へ分離出力（水域・建物の穴は外周 CW / 内周 CCW 判定から OSM `multipolygon` リレーション化）。出現した国道番号も同時に集計。
 2. **1対1 `mkgmap` スタイル（`compiler/mkgmap_style_gen.py`）**：デフォルトスタイル継承ゼロ、`gsi_cls=<id> [0xXXXXX resolution R]` の機械生成ルールのみ（計曲線には `${gsi_ele|conv:m=>ft}` 変換を自動付与、出現した国道番号のみ `rnum_<N>` ルールを追加）。
@@ -21,7 +21,7 @@
 
 ## 2. 6層透過オーバーレイ構造（2パス平面交差点・立体交差・トンネル完全再現）
 
-Garmin `.img` は単一マップ層内ではポリラインのグローバル Z 順を持たず、さらにベクタ線（`LineWidth+BorderWidth`）が 1 本ごとに枠と中塗りを一体描画するため、交差点に縁の線が閉じたり、白い一般道が赤い国道・黄色い都道の上へ食い込んだり、高架橋が下側に潜り込む制約があります（純正の Japan DKG Map でも発生）。
+Garmin `.img` は単一マップ層内ではポリラインのグローバル Z 順を持たず、さらにベクタ線（`LineWidth+BorderWidth`）が 1 本ごとに枠と中塗りを一体描画するため、交差点に縁の線が閉じたり、白い一般道が赤い国道・黄色い都道の上へ食い込んだり、高架橋が下側に潜り込む制約があります（市販品 Map でも見かけます）。
 
 本ツールでは、地理院データの `lvOrder`・道路種別（幹線 vs 一般道）・トンネル属性（`ftCode=2704`）に加え、**Mapbox GL と同じ 2 パス描画（全地上道路の外枠層 `P27` → 一般道中塗り層 `P28` → 幹線中塗り層 `P29`）** を **1 本の `.img` 内の 6 層スタック** で実現し、平面交差点の完全開通と立体交差・トンネルの上下関係をグローバルに保証しています（`TRE` `draw-priority` の有効範囲 `0..31` 内）：
 
@@ -115,7 +115,7 @@ CLI（`compiler/img_builder.py`）では、図郭名（`上高地`）・公式�
 
 ---
 
-## 6. 参考公式仕様（外部リンク）
+## 6. 参考仕様（外部リンク）
 
 - 地理院地図 Vector 実験リポジトリ：https://github.com/gsi-cyberjapan/gsimaps-vector-experiment
 - 標準地図スタイル `std3.json`：https://maps.gsi.go.jp/vector/data/std3.json

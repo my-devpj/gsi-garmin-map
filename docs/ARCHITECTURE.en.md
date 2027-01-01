@@ -8,9 +8,9 @@ This document records the overall architecture of `gsi-garmin-map`, its Garmin T
 
 ## 1. Design Philosophy (Single Source of Truth)
 
-Hand-maintaining `mkgmap` style files against Japan's official GSI Vector Map (`experimental_bvmap` ZL14 PBF), its Standard Map style `std3.json` (~2,300 leaf rules), and its official symbol sprite sheet `std.png` (118 icons) is impractical.
+Maintaining traditional hand-written `mkgmap` style files against Japan's official GSI Vector Map (`experimental_bvmap` ZL14 PBF), its Standard Map style `std3.json` (~2,300 leaf rules), and its official symbol sprite sheet `std.png` (118 icons) is not easy.
 
-Instead, **`MasterRegistry` in Python (`compiler/type_registry.py`) acts as the single source of truth**, deterministically generating every downstream artifact in 100% sync:
+Instead, **`MasterRegistry` in Python (`compiler/type_registry.py`) acts as the single source of truth**, deterministically generating every downstream artifact in sync:
 
 1. **6-Layer Split OSM XML (`compiler/osm_emitter.py`)**: Decodes each MVT v2 tile once and splits features by physical vertical hierarchy and 2-pass road rendering (outer casings / local fills / arterial fills) into up to 6 `.osm` files (converting MVT CW outer / CCW inner rings into OSM `multipolygon` relations for water/building holes, while collecting all national route numbers present).
 2. **1-to-1 `mkgmap` Style (`compiler/mkgmap_style_gen.py`)**: Zero default-style inheritance — purely machine-generated `gsi_cls=<id> [0xXXXXX resolution R]` rules (automatically converting index contour elevations via `${gsi_ele|conv:m=>ft}` and adding `rnum_<N>` rules for detected national routes).
@@ -21,7 +21,7 @@ Instead, **`MasterRegistry` in Python (`compiler/type_registry.py`) acts as the 
 
 ## 2. 6-Layer Transparent Overlay Stack (2-Pass Flat Intersections, Overpasses & Tunnels)
 
-Within a single Garmin `.img` layer, polylines lack a global Z-order, and standard bordered vector lines (`LineWidth+BorderWidth`) draw casing and fill per segment — causing closed gray border walls across intersections, white local streets poking over red national / yellow prefectural highways, and elevated viaducts dipping beneath surface roads (even in commercial Japan Garmin maps).
+Within a single Garmin `.img` layer, polylines lack a global Z-order, and standard bordered vector lines (`LineWidth+BorderWidth`) draw casing and fill per segment — causing closed gray border walls across intersections, white local streets poking over red national / yellow prefectural highways, and elevated viaducts dipping beneath surface roads (also seen in commercial maps).
 
 Using GSI's `lvOrder`, road hierarchy (arterial vs. local), tunnel attribute (`ftCode=2704`), and **Mapbox GL-style 2-pass rendering (all ground road casings `P27` → local road fills `P28` → arterial road fills `P29`)**, this compiler stacks **6 vertical sub-maps inside one `.img`** (staying within Garmin TRE's valid `draw-priority` range `0..31`):
 
@@ -115,7 +115,7 @@ The CLI (`compiler/img_builder.py`) accepts Japanese names (`上高地`), offici
 
 ---
 
-## 6. Official Specifications & References
+## 6. Reference Specifications & Links
 
 - GSI Vector Map Experiment Repository: https://github.com/gsi-cyberjapan/gsimaps-vector-experiment
 - Standard Map Style (`std3.json`): https://maps.gsi.go.jp/vector/data/std3.json
