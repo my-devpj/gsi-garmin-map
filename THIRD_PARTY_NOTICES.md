@@ -11,7 +11,7 @@ The following files and runtime map tile sources are based on data published by 
 - **`assets/styles/std3.json`** — Standard Map vector style specification from [地理院地図Vector](https://maps.gsi.go.jp/vector/data/std3.json)
 - **`assets/sprite/std.png` & `assets/sprite/std.json`** — Official map symbol sprites from [gsi-cyberjapan/gsimaps-vector-experiment](https://github.com/gsi-cyberjapan/gsimaps-vector-experiment)
 - **`data/zukaku_japan.json` & `data/regions_japan.json`** — 1:25,000 topographic map sheet index (4,434 sheets / 130 regions) compiled from [国土地理院 2万5千分1地形図 図郭緯度経度一覧](https://www.gsi.go.jp/chizuhensyu/zukaku_ido_keido1.html)
-- **Runtime PBF vector tiles (`experimental_bvmap`) & UI basemap raster tiles (`std`)** — Fetched directly by the user at runtime from `https://cyberjapandata.gsi.go.jp/xyz/`
+- **Runtime PBF vector tiles (`experimental_bvmap`) & UI basemap raster tiles (`std`, `english`)** — Fetched directly by the user at runtime from `https://cyberjapandata.gsi.go.jp/xyz/`
 
 **License / Terms of Use**: [国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) (Government of Japan Standard Terms of Use v2.0 / compatible with CC BY 4.0).
 

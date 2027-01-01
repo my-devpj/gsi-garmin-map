@@ -136,13 +136,13 @@ python -m compiler.img_builder kamikouchi --lang en --offline
 | `tools/setup_mkgmap.py` | Automatic `mkgmap` downloader & extractor |
 | `tests/verify_skeleton.py` | Type registry, Romaji/English rules, naming, and classifier regression tests |
 | `tests/inspect_img.py` | Binary `.img` FAT & `TRE` header (`draw-priority` / `transparent`) inspector |
-| `docs/ARCHITECTURE.md` | Detailed architecture & Fenix 8 real-hardware findings (Japanese) |
+| `docs/ARCHITECTURE.en.md` | Detailed architecture & **Fenix 8 real-hardware findings** (Japanese: `docs/ARCHITECTURE.md`) |
 
 ---
 
 ## Future Wishlist
 
-Personal ideas for future exploration — since this project is MIT-licensed, feel free to fork and build any of these yourself:
+Personal ideas for future exploration — since this project is MIT-licensed, feel free to fork, customize, and build any of these yourself (customization hints and real-hardware findings are documented in [docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md) and [CONTRIBUTING.en.md](CONTRIBUTING.en.md)):
 
 - **DEM elevation & hillshading** (`mkgmap --dem` + GSI DEM tiles)
 - **Optional ZL15 individual buildings** (`--detail-buildings` for residential footprints `ftCode=3101`)

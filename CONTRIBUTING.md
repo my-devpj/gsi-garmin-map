@@ -1,5 +1,7 @@
 # Customization & Development Guide (`gsi-garmin-map`)
 
+> 🇯🇵 **日本語** | 🇺🇸 **[English](CONTRIBUTING.en.md)**
+
 本プロジェクトは個人の趣味として制作・公開しているため、Issue / Pull Request の個別対応やマージ管理は基本的に行っておりません。
 **MIT ライセンスの範囲で自由に Fork・改造・機能拡張する際の開発メモ**として本ガイドをご活用ください。
 
